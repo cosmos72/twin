@@ -11,18 +11,50 @@
 
 #include <Tw/datatypes.h>
 
+typedef struct {
+  trune rune1, rune2;
+  byte width1, width2;
+} width_hashentry;
+
 #include "display_width.h"
+
+static unsigned width_from_hashtable(trune r) {
+  const unsigned key = r % width_prime;
+  const width_hashentry *entry = &width_table[key];
+  if (entry->rune1 == r) {
+    return entry->width1;
+  }
+  if (entry->rune2 == r) {
+    return entry->width2;
+  }
+  return 1;
+}
+
+/*
+ * these codepoints are always wide, do not analyze them
+ * TODO: improve 3-make-display-width.bash and autogenerate always_wide()
+ */
+static unsigned always_wide(trune r) {
+  return (r >= 0x2F00 && r <= 0x2FD5) ||   /**/
+         (r >= 0x3250 && r <= 0xA48C) ||   /**/
+         (r >= 0xAC00 && r <= 0xD7A3) ||   /**/
+         (r >= 0xF900 && r <= 0xFAFF) ||   /**/
+         (r >= 0x17000 && r <= 0x18CDA) || /**/
+         (r >= 0x18E00 && r <= 0x19191) || /**/
+         (r >= 0x1B000 && r <= 0x1B128) || /**/
+         (r >= 0x1B170 && r <= 0x1B2FB) || /**/
+         (r >= 0x1F442 && r <= 0x1F4FC) || /**/
+         (r >= 0x1F947 && r <= 0x1F9FF) || /**/
+         (r >= 0x20000 && r <= 0x3FFFF);
+}
 
 unsigned Tutf_codepoint_display_width(trune r) {
   if (r <= 126) {
     return r >= 32 ? 1 : 0;
   } else if (r >= 0x180000) {
     return 2; /* easy, rune is already tagged as wide */
-  } else if (is_wide_coarse(r)) {
-    return 1;
-  } else if (is_narrow_coarse(r)) {
-    return 0;
+  } else if (r >= 0x2F00 && r <= 0x3FFFF && always_wide(r)) {
+    return 2;
   }
-  /** TODO: finish implementing */
-  return 1;
+  return width_from_hashtable(r);
 }

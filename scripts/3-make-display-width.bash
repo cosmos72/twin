@@ -23,11 +23,34 @@ cat <<EOF
 #ifndef TUTF_DISPLAY_WIDTH_H
 #define TUTF_DISPLAY_WIDTH_H
 
+/* clang-format off */
+
 EOF
 
 $SCHEME /dev/stdin << EOF
 
-(define w (make-bytevector #x40000 0))
+(define w (make-bytevector #x20000 0))
+
+;; these codepoints are always wide, do not analyze them
+;; TODO: detect them automatically from txt/wide.scm and (always-wide0?)
+(define (always-wide? n)
+  (or (fx<=? #x2F00 n #x2FD5)
+      (fx<=? #x3250 n #xA48C)
+      (fx<=? #xAC00 n #xD7A3)
+      (fx<=? #xF900 n #xFAFF)
+      (fx<=? #x17000 n #x18CDA)
+      (fx<=? #x18E00 n #x19191)
+      (fx<=? #x1B000 n #x1B128)
+      (fx<=? #x1B170 n #x1B2FB)
+      (fx<=? #x1F442 n #x1F4FC)
+      (fx<=? #x1F947 n #x1F9FF)
+      (fx<=? #x20000 n #x3FFFF)))
+
+(define (always-wide0? n)
+  (or (fx<=? #x3400 n #x4DBF)
+      (fx<=? #x4E00 n #x9FFF)
+      (fx<=? #xF900 n #xFAFF)
+      (fx<=? #x20000 n #x3FFFF)))
 
 (let ((in (open-input-file "txt/wide.scm")))
   (do ((obj (read in) (read in)))
@@ -37,60 +60,38 @@ $SCHEME /dev/stdin << EOF
             (hi (cdr obj)))
         (do ((i lo (fx1+ i)))
             ((fx>? i hi))
-          (bytevector-u8-set! w i 1)))
-      (bytevector-u8-set! w obj 1)))
+          (unless (always-wide? i)
+            (bytevector-u8-set! w i 1))))
+      (unless (always-wide? obj)
+       (bytevector-u8-set! w obj 1))))
   (close-port in))
 
-(define narrow-fine '())
-(define narrow-coarse '())
-(define wide-fine '())
-(define wide-coarse '())
+(define p 4027)
+(define v (make-vector p '()))
+(define (phash x) (fxmod x p))
 
-(define (%append lo hi wide)
-  (if (fxzero? wide)
-    (if (fx>=? (fx- hi lo) 128)
-      (set! narrow-coarse (cons (cons lo (fx1- hi)) narrow-coarse))
-      (set! narrow-fine (cons (cons lo (fx1- hi)) narrow-fine)))
-    (if (fx>=? (fx- hi lo) 128)
-      (set! wide-coarse (cons (cons lo (fx1- hi)) wide-coarse))
-      (set! wide-fine (cons (cons lo (fx1- hi)) wide-fine)))))
+(printf "#define width_prime ~s\n\n" p)
 
-(let %loop ((lo 0)
-            (hi 0)
-            (wide 0))
-  (if (fx<? hi #x20000)
-    (if (fx=? wide (bytevector-u8-ref w hi))
-      (%loop lo (fx1+ hi) wide)
-      (begin
-        (%append lo hi wide)
-        (%loop hi hi (fx- 1 wide))))
-    (%append lo hi wide)))
+(let ((len (bytevector-length w)))
+  (do ((i 0 (fx1+ i)))
+      ((fx>=? i len))
+    (unless (fxzero? (bytevector-u8-ref w i))
+      (let ((k (phash i)))
+        (vector-set! v k (cons* i 2 (vector-ref v k)))))))
 
-(define (%show-as-c-code l)
-  (do ((tail l (cdr tail))
-       (prefix "  return" "\n      ||"))
-      ((null? tail))
-    (let ((e (car tail)))
-      (if (fxzero? (car e))
-        (printf "~a r <= ~s" prefix (cdr e))
-        (printf "~a (r >= ~s && r <= ~s)" prefix (car e) (cdr e))))))
+(display "static const width_hashentry width_table[] = {\n")
+(do ((i 0 (fx1+ i)))
+    ((fx>=? i p))
+  (let ((l (vector-ref v i)))
+    (if (null? l)
+      (display "  {0,0,0,0},\n")
+      (let ((other (cddr l)))
+        (if (null? other)
+          (printf "  {0x~x, 0, ~s, 0},\n" (car l) (cadr l))
+          (if (null? (cddr other))
+            (printf "  {0x~x, 0x~x, ~s, ~x},\n" (car l) (car other) (cadr l) (cadr other))
+            (error 'make-display-width "hash collision, please find a different prime")))))))
 
-(define (%show-as-c-data l)
-  (do ((tail l (cdr tail)))
-      ((null? tail))
-    (let ((e (car tail)))
-      (printf "{~s, ~s},\n" (car e) (cdr e)))))
-
-(display "static inline unsigned is_wide_coarse(trune r) {\n")
-(%show-as-c-code (reverse! wide-coarse))
-(display ";\n}\n\n")
-
-(display "static inline unsigned is_narrow_coarse(trune r) {\n")
-(%show-as-c-code (reverse! narrow-coarse))
-(display ";\n}\n\n")
-
-(display "static const trune is_wide_fine[][2] = {\n")
-(%show-as-c-data (reverse! wide-fine))
 (display "};\n\n")
 
 EOF
@@ -98,3 +99,7 @@ EOF
 cat << EOF
 #endif /* TUTF_DISPLAY_WIDTH_H */
 EOF
+
+exit 0
+
+
