@@ -24,6 +24,9 @@ extern "C" {
  }
 #endif
 
+/** replacement for wcwidth() that does not depend on $LC_CTYPE */
+unsigned Tutf_codepoint_display_width(trune r);
+
 /* get the canonical name of a charset */
 #define T_MAP(alias) T_CAT(T_MAP_, alias)
 

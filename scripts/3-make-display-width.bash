@@ -6,22 +6,22 @@ grep '^[0-9A-F]' < txt/EastAsianWidth.txt | \
   cut -b1-18 | grep '; [FW]' | cut -d';' -f1 | tr -d ' ' | \
   sed -E -e 's/^([0-9A-Fa-f]*)\.\.([0-9A-Fa-f]*)$/(#x\1 . #x\2)/' -e 's/^([0-9A-Fa-f]*)$/#x\1/' > txt/wide.scm
 
-exec > libs/libtutf/wide.h
+exec > libs/libtutf/display_width.h
 
 cat <<EOF
 /*
- *  wcwidth_data.h  --  compute display width of UTF-32 (Unicode) characters
+ *  display_width.h  --  compute display width of UTF-32 (Unicode) characters
  *
  *  PLEASE DO NOT EDIT!
  *
  *  This file was automatically generated from http://unicode.org/Public/UNIDATA/EastAsianWidth.txt
- *  using the script twin/scripts/3-make-wcwidth-data.bash
+ *  using the script twin/scripts/3-make-display-width.bash
  *
  *  All changes to this file will be lost when the script is re-executed.
  */
 
-#ifndef TUTF_WIDE_H
-#define TUTF_WIDE_H
+#ifndef TUTF_DISPLAY_WIDTH_H
+#define TUTF_DISPLAY_WIDTH_H
 
 EOF
 
@@ -96,5 +96,5 @@ $SCHEME /dev/stdin << EOF
 EOF
 
 cat << EOF
-#endif /* TUTF_WIDE_H */
+#endif /* TUTF_DISPLAY_WIDTH_H */
 EOF

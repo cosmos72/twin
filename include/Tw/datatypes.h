@@ -71,7 +71,12 @@ static const tcolor TCOL0 = {TRGB0, TRGB0};
 static const tcell TCELL0 = {TRUNE0, TCOL0};
 
 #define TRGB_MAX ((trgb)0xffffff)
-#define TRUNE_MAX ((trune)0x10ffff)
+/**
+ * highest Unicode codepoint is 0x10ffff. Also reserve space for:
+ *   fullwidth codepoints tagged "wide, left  half" in 0x180000 ... 0x1bffff
+ *   fullwidth codepoints tagged "wide, right half" in 0x1c0000 ... 0x1fffff
+ */
+#define TRUNE_MAX ((trune)0x1fffff)
 
 /* intentionally invalid trune: is > TRUNE_MAX */
 #define TRUNE_BAD ((trune)~0)
@@ -85,7 +90,7 @@ static const tcolor TCOLOR_BAD = {TRGB_BAD, TRGB_BAD};
 /* intentionally invalid tcell: rune is > TRUNE_MAX, fg and bg are > TRGB_MAX */
 static const tcell TCELL_BAD = {TRUNE_BAD, TCOLOR_BAD};
 
-/* tcell <-> tcolor+trune conversion */
+/* tcell constructor from color, rune */
 TW_INLINE tcell TCELL(tcolor col, trune rune) {
   tcell ret = {rune, col};
   return ret;
@@ -94,7 +99,7 @@ TW_INLINE tcell TCELL(tcolor col, trune rune) {
 #define TCOLOR(cell) ((cell).color)
 #define TRUNE(cell) ((cell).rune)
 
-/* tcolor <-> foreground+background conversion */
+/* tcolor constructor from foreground, background */
 TW_INLINE tcolor TCOL(trgb fg, trgb bg) {
   tcolor ret = {fg, bg};
   return ret;
@@ -111,13 +116,37 @@ TW_INLINE tcolor TCOL(trgb fg, trgb bg) {
 #define TRGBE(red, green, blue, effects)                                                           \
   ((trgb)(((trgb)(byte)(effects) << 24)((trgb)(byte)(red) << 16) | ((trgb)(byte)(green) << 8) |    \
           (trgb)(byte)(blue)))
+#define TEFFECTS(rgb) ((byte)((trgb)(rgb) >> 24))
 #define TRED(rgb) ((byte)((trgb)(rgb) >> 16))
 #define TGREEN(rgb) ((byte)((trgb)(rgb) >> 8))
 #define TBLUE(rgb) ((byte)(trgb)(rgb))
-#define TEFFECTS(rgb) ((byte)((trgb)(rgb) >> 24))
 
 #ifdef __cplusplus
 extern "C++" {
+TW_INLINE bool trune_is_zerowidth(trune rune) {
+  return rune == 0;
+}
+TW_INLINE bool trune_is_narrow(trune rune) {
+  /* runes in 0x110000 ... 0x17ffff are not used */
+  return rune != 0 && rune < 0x180000;
+}
+TW_INLINE bool trune_is_wide(trune rune) {
+  return rune >= 0x180000;
+}
+TW_INLINE bool trune_is_wide_left(trune rune) {
+  return rune >= 0x180000 && rune < 0x1C0000;
+}
+TW_INLINE bool trune_is_wide_right(trune rune) {
+  return rune >= 0x1C0000;
+}
+TW_INLINE byte trune_display_width(trune rune) {
+  if (rune < 0x180000) {
+    /* runes in 0x110000 ... 0x17ffff are not used */
+    return byte(rune != 0);
+  }
+  return 2;
+}
+
 TW_INLINE bool operator==(tcolor col1, tcolor col2) {
   return memcmp(&col1, &col2, sizeof(tcolor)) == 0; /* gcc/clang optimize this */
 }

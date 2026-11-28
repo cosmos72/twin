@@ -11,16 +11,18 @@
 
 #include <Tw/datatypes.h>
 
-#include "wide.h"
+#include "display_width.h"
 
-unsigned Tutf_is_wide(trune r) {
-  if (r <= 4351 || r >= 129785) {
-    return 0;
+unsigned Tutf_codepoint_display_width(trune r) {
+  if (r <= 126) {
+    return r >= 32 ? 1 : 0;
+  } else if (r >= 0x180000) {
+    return 2; /* easy, rune is already tagged as wide */
   } else if (is_wide_coarse(r)) {
     return 1;
   } else if (is_narrow_coarse(r)) {
     return 0;
   }
   /** TODO: finish implementing */
-  return (unsigned)-1;
+  return 1;
 }
