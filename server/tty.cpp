@@ -163,6 +163,7 @@ static void invert_screen(tty_data *tty) {
 
   while (count-- > 0) {
     const tcolor col = TCOLOR(*p);
+    /* swap fg <-> bg */
     p->color.fg = col.bg;
     p->color.bg = col.fg;
     if (++p == tty->Split) {

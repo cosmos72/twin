@@ -171,6 +171,9 @@ TW_ATTR_HIDDEN ldat XDRIVER::CalcFontScore(udat fontwidth, udat fontheight, int 
 }
 
 static FcPattern *XSYM(CreateFcPattern)(udat fontheight, FcChar8 *file) {
+  if (!file) {
+    return NULL;
+  }
   return FcPatternBuild(NULL,                                                   /**/
                         XFT_PIXEL_SIZE, FcTypeInteger, int(fontheight * 5 / 6), /**/
                         XFT_FILE, FcTypeString, file, NULL);
@@ -191,57 +194,82 @@ TW_ATTR_HIDDEN char *XDRIVER::AutodetectFont(const char *family, udat fontwidth,
    *    medium weight (50 <= weight <= 200)
    *    highest font score (closest to fontwidth X fontheight)
    */
-  FcFontSet *fontset =
-      XftListFonts(this->xdisplay, DefaultScreen(this->xdisplay), XFT_OUTLINE, XftTypeBool, FcTrue,
-                   XFT_SCALABLE, XftTypeBool, FcTrue, XFT_SPACING, XftTypeInteger, 100, XFT_SLANT,
-                   XftTypeInteger, 0, (char *)0, XFT_WEIGHT, XFT_FAMILY, XFT_FILE, (char *)0);
+  FcFontSet *fontset = XftListFonts(this->xdisplay, DefaultScreen(this->xdisplay), /**/
+                                    /*XFT_OUTLINE, XftTypeBool, FcTrue,*/          /**/
+                                    /*XFT_SCALABLE, XftTypeBool, FcTrue,*/         /**/
+                                    /*XFT_SPACING, XftTypeInteger, 100,*/          /**/
+                                    /*XFT_SLANT, XftTypeInteger, 0,*/              /**/
+                                    XFT_FAMILY, XftTypeString, "Noto Color Emoji", /**/
+                                    (char *)0, XFT_OUTLINE, XFT_SCALABLE, XFT_SPACING, XFT_SLANT,
+                                    XFT_WEIGHT, XFT_FAMILY, XFT_FILE, (char *)0);
   if (fontset) {
     log(INFO) << "      found monospace fonts: ";
     for (int i = 0; i < fontset->nfont; i++) {
       XftFont *fontp;
-      FcChar8 *file;
-      FcChar8 *t_family;
-      FcPattern *t_pattern;
-      int weight;
+      FcPattern *fc_pattern;
+      FcChar8 *fc_file, *fc_family;
+      const char *c_file, *c_family;
+      FcBool outline, scalable;
+      int spacing, slant, weight;
 
+#if 0
       if (FcPatternGetInteger(fontset->fonts[i], XFT_WEIGHT, 0, &weight) != FcResultMatch) {
         continue;
       }
       if ((weight < FC_WEIGHT_LIGHT) || (weight > FC_WEIGHT_BOLD)) {
         continue;
       }
-      if (FcPatternGetString(fontset->fonts[i], XFT_FILE, 0, &file) != FcResultMatch) {
-        continue;
+#endif
+      if (FcPatternGetBool(fontset->fonts[i], XFT_OUTLINE, 0, &outline) != FcResultMatch) {
+        outline = FcDontCare;
       }
-      if (FcPatternGetString(fontset->fonts[i], XFT_FAMILY, 0, &t_family) != FcResultMatch) {
-        continue;
+      if (FcPatternGetBool(fontset->fonts[i], XFT_SCALABLE, 0, &scalable) != FcResultMatch) {
+        scalable = FcDontCare;
       }
-      log(INFO) << Chars(", ", i == 0 ? 0 : 2) << Chars::from_c((const char *)t_family);
-      if (path     ? strstr((const char *)file, path) != NULL
-          : family ? strstr((const char *)t_family, family) != NULL
-                   : true) {
+      if (FcPatternGetInteger(fontset->fonts[i], XFT_SPACING, 0, &spacing) != FcResultMatch) {
+        spacing = -1;
+      }
+      if (FcPatternGetInteger(fontset->fonts[i], XFT_SLANT, 0, &spacing) != FcResultMatch) {
+        slant = -1;
+      }
+      if (FcPatternGetString(fontset->fonts[i], XFT_FILE, 0, &fc_file) != FcResultMatch) {
+        fc_file = NULL;
+      }
+      c_file = fc_file ? (const char *)fc_file : "";
+      if (FcPatternGetString(fontset->fonts[i], XFT_FAMILY, 0, &fc_family) != FcResultMatch) {
+        fc_family = NULL;
+      }
+      c_family = fc_family ? (const char *)fc_family : "";
+      log(INFO) << Chars(", ", i == 0 ? 0 : 2) << Chars::from_c(family) << ", outline "
+                << outline                   /**/
+                << ", scalable " << scalable /**/
+                << ", spacing " << spacing   /**/
+                << ", slant " << slant       /**/
+                << ", file " << Chars::from_c(c_file);
+      continue;
+      if (path ? strstr(c_file, path) != NULL : family ? strstr(c_family, family) != NULL : true) {
         /* ok, font matches requested text */
       } else {
         log(INFO) << " [x]";
         continue;
       }
 
-      if (!(t_pattern = XSYM(CreateFcPattern)(fontheight, file))) {
+      if (!(fc_pattern = XSYM(CreateFcPattern)(fontheight, fc_file))) {
         log(INFO) << " [-]";
-      } else if (!(fontp = XftFontOpenPattern(this->xdisplay, t_pattern))) {
+      } else if (!(fontp = XftFontOpenPattern(this->xdisplay, fc_pattern))) {
         log(INFO) << " [-]";
-        FcPatternDestroy(t_pattern);
+        FcPatternDestroy(fc_pattern);
       } else {
         /* XftFontOpenPattern() takes ownership of the FcPattern argument: */
-        /* cannot touch created t_pattern anymore */
-        ldat score = CalcFontScore(fontwidth, fontheight, weight, fontp, (const char *)file);
+        /* cannot touch created fc_pattern anymore */
+        ldat score = CalcFontScore(fontwidth, fontheight, weight, fontp, c_file);
         log(INFO) << " [" << score << "]";
         if ((!best_pattern || score > best_score) &&
-            (t_pattern = XSYM(CreateFcPattern)(fontheight, file))) {
+            (fc_pattern = XSYM(CreateFcPattern)(fontheight, fc_file))) {
           if (best_pattern) {
             FcPatternDestroy(best_pattern);
           }
-          best_pattern = t_pattern;
+          best_pattern = fc_pattern;
           best_score = score;
         }
         XftFontClose(this->xdisplay, fontp);
