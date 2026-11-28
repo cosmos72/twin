@@ -50,7 +50,11 @@ static unsigned always_wide(trune r) {
 
 unsigned Tutf_codepoint_display_width(trune r) {
   if (r <= 126) {
-    return r >= 32 ? 1 : 0;
+    return (unsigned)(r >= 32);
+#if 0
+  } else if (r < 0x0600) {
+    return (unsigned)(r >= 0x9F && r != 0xAD);
+#endif /* 0 */
   } else if (r >= 0x180000) {
     return 2; /* easy, rune is already tagged as wide */
   } else if (r >= 0x2F00 && r <= 0x3FFFF && always_wide(r)) {

@@ -11,13 +11,13 @@
 .deps
 .dirstamp
 .libs
+.Tpo
 .vscode
 a.out
 Makefile
 /autom4te.cache
 /config.log
 /config.status
-/libtool
 /clients/mapscrn/twmapscrn
 /clients/tw*
 /include/config.h
@@ -28,6 +28,8 @@ Makefile
 /include/twautoconf.h
 /include/twconfig.h
 /include/version.h
+/libs/libtutf/benchmark
+/libtool
 /server/mycat
 /server/twdisplay
 /server/twin

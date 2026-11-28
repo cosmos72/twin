@@ -2,19 +2,34 @@
 
 SCHEME='chezscheme --script'
 
+if [ ! -f txt/EastAsianWidth.txt ]; then
+  echo "missing file txt/EastAsianWidth.txt, please run scripts/0-download.bash"
+  exit 1
+fi
+if [ ! -f txt/UnicodeData.txt ]; then
+  echo "missing file txt/UnicodeData.txt, please run scripts/0-download.bash"
+  exit 1
+fi
+
 grep '^[0-9A-F]' < txt/EastAsianWidth.txt | \
   cut -b1-18 | grep '; [FW]' | cut -d';' -f1 | tr -d ' ' | \
-  sed -E -e 's/^([0-9A-Fa-f]*)\.\.([0-9A-Fa-f]*)$/(#x\1 . #x\2)/' -e 's/^([0-9A-Fa-f]*)$/#x\1/' > txt/wide.scm
+  sed -E -e 's/^([0-9A-Fa-f]*)\.\.([0-9A-Fa-f]*)$/(#x\1 . #x\2)/' -e 's/^([0-9A-Fa-f]*)$/#x\1/' > txt/width2.scm
+
+
+grep -e ';Cc;' -e ';Cf;' -e ';Zl;' -e ';Zp;' < txt/UnicodeData.txt | \
+  cut -d';' -f1 | sed -E -e 's/^(.*)$/#x\1/' > txt/width0.scm
+
 
 exec > libs/libtutf/display_width.h
 
 cat <<EOF
-/*
+/**
  *  display_width.h  --  compute display width of UTF-32 (Unicode) characters
  *
  *  PLEASE DO NOT EDIT!
  *
  *  This file was automatically generated from http://unicode.org/Public/UNIDATA/EastAsianWidth.txt
+ *  and from https://www.unicode.org/Public/UNIDATA/UnicodeData.txt
  *  using the script twin/scripts/3-make-display-width.bash
  *
  *  All changes to this file will be lost when the script is re-executed.
@@ -29,10 +44,14 @@ EOF
 
 $SCHEME /dev/stdin << EOF
 
+;; bitmap of wide codepoints
 (define w (make-bytevector #x20000 0))
 
+;; hash table of zero-width codepoints
+(define zht (make-eqv-hashtable))
+
 ;; these codepoints are always wide, do not analyze them
-;; TODO: detect them automatically from txt/wide.scm and (always-wide0?)
+;; TODO: detect them automatically from txt/width2.scm and (always-wide0?)
 (define (always-wide? n)
   (or (fx<=? #x2F00 n #x2FD5)
       (fx<=? #x3250 n #xA48C)
@@ -52,7 +71,7 @@ $SCHEME /dev/stdin << EOF
       (fx<=? #xF900 n #xFAFF)
       (fx<=? #x20000 n #x3FFFF)))
 
-(let ((in (open-input-file "txt/wide.scm")))
+(let ((in (open-input-file "txt/width2.scm")))
   (do ((obj (read in) (read in)))
       ((eof-object? obj))
     (if (pair? obj)
@@ -66,18 +85,36 @@ $SCHEME /dev/stdin << EOF
        (bytevector-u8-set! w obj 1))))
   (close-port in))
 
+(let ((in (open-input-file "txt/width0.scm")))
+  (do ((obj (read in) (read in)))
+      ((not (fixnum? obj)))
+    (hashtable-set! zht obj #t)))
+
 (define p 4027)
 (define v (make-vector p '()))
 (define (phash x) (fxmod x p))
 
 (printf "#define width_prime ~s\n\n" p)
 
+;; store wide codepoints into v
 (let ((len (bytevector-length w)))
-  (do ((i 0 (fx1+ i)))
+  (do ((i 127 (fx1+ i))) ;; skip codepoints 0 ... 126, they are hardcoded
       ((fx>=? i len))
     (unless (fxzero? (bytevector-u8-ref w i))
       (let ((k (phash i)))
         (vector-set! v k (cons* i 2 (vector-ref v k)))))))
+
+;; store zero-width codepoints into v
+(let* ((keys (hashtable-keys zht))
+       (len  (vector-length keys)))
+  (do ((i 0 (fx1+ i)))
+      ((fx>=? i len))
+    (let ((key (vector-ref keys i)))
+      ;; skip codepoints 0 ... 126, they are hardcoded
+      (when (fx>=? key #x7f)
+        (let ((k (phash key)))
+          (vector-set! v k (cons* key 0 (vector-ref v k))))))))
+
 
 (display "static const width_hashentry width_table[] = {\n")
 (do ((i 0 (fx1+ i)))
