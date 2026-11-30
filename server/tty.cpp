@@ -2109,6 +2109,10 @@ bool TtyWriteTRune(Twindow w, uldat len, const trune *runes) {
       ok = true;
     }
     if (ok && tty->State == ESnormal) {
+      if (trune_is_wide(ch)) {
+        /* rune is already tagged wide. do NOT trust it */
+        ch = trune_wide_to_utf32(ch);
+      }
       write_rune(tty, ch, char_display_width(ch));
     } else {
       ctrl(tty, (byte)ch);

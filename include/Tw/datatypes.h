@@ -123,36 +123,37 @@ TW_INLINE tcolor TCOL(trgb fg, trgb bg) {
 
 #ifdef __cplusplus
 extern "C++" {
+TW_INLINE bool trune_is_valid(trune rune) {
+  return rune < 0x190000;
+}
 TW_INLINE bool trune_is_zerowidth(trune rune) {
   return rune < 32;
 }
 TW_INLINE bool trune_is_narrow(trune rune) {
-  /* runes in 0x110000 ... 0x17ffff are not used */
-  return rune != 0 && rune < 0x180000;
+  return rune >= 32 && rune < 0x110000;
 }
 TW_INLINE bool trune_is_wide(trune rune) {
-  return rune >= 0x180000;
+  return rune >= 0x110000;
 }
 TW_INLINE bool trune_is_wide_left(trune rune) {
-  return rune >= 0x180000 && rune < 0x1C0000;
+  return rune >= 0x110000 && rune < 0x150000;
 }
 TW_INLINE bool trune_is_wide_right(trune rune) {
-  return rune >= 0x1C0000;
+  return rune >= 0x150000;
 }
 TW_INLINE trune trune_to_wide_left(trune rune) {
-  return rune | 0x180000;
+  return rune + 0x110000;
 }
 TW_INLINE trune trune_to_wide_right(trune rune) {
-  return rune | 0x1C0000;
+  return rune + 0x150000;
 }
 TW_INLINE trune trune_wide_to_utf32(trune rune) {
-  return rune & ~0x1C0000;
+  return (rune - 0x10000) & ~0xFFFC0000;
 }
-
 TW_INLINE byte trune_display_width(trune rune) {
-  if (rune < 0x180000) {
+  if (rune < 0x110000) {
     /* runes in 0x110000 ... 0x17ffff are not used */
-    return byte(rune != 0);
+    return byte(rune >= 32);
   }
   return 2;
 }

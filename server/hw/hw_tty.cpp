@@ -310,7 +310,7 @@ TW_ATTR_HIDDEN void tty_driver::DrawRune(Tdisplay hw, trune r) {
   char buf[4];
   if (trune_is_wide(r)) {
     if (trune_is_wide_right(r)) {
-      return;
+      return; /* also catches invalid trunes */
     }
     r = trune_wide_to_utf32(r);
   }
