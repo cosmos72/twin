@@ -54,7 +54,7 @@ static byte dirtyN;
 #define CTRL_ACTION 0x0d00ff81
 #define CTRL_ALWAYS 0x0800f501 /* Cannot be overridden by TTY_DISPCTRL */
 
-static void write_rune(tty_data *tty, trune c);
+static void write_rune(tty_data *tty, trune ch, byte ch_display_width);
 
 static inline void change_flags(tty_data *tty, uldat bits, bool on_off) {
   if (on_off) {
@@ -522,7 +522,7 @@ static inline void del(tty_data * /*tty*/) {
 /** write current rune max(nr, 1) times */
 static void csi_b(tty_data *tty, uldat nr) {
   do {
-    write_rune(tty, tty->curr_rune);
+    write_rune(tty, tty->curr_rune, tty->curr_rune_width);
   } while (nr-- > 1);
 }
 
@@ -1156,7 +1156,9 @@ static void reset_tty(tty_data *tty, bool do_clear) {
 
   /* default to UTF-8 mode */
   tty->utf8 = 1;
-  tty->utf8_count = tty->utf8_char = tty->curr_rune = 0;
+  tty->utf8_count = tty->utf8_char = 0;
+  tty->curr_rune_width = 1;
+  tty->curr_rune = 32;
 
   tty->oscString.clear();
 
@@ -1959,34 +1961,48 @@ static bool combine_utf8(tty_data *tty, trune *pc) {
   return false;
 }
 
-static void write_rune(tty_data *tty, trune c) {
-  /* Try to find out how to display c */
-  if (tty->Flags & TTY_NEEDWRAP) {
+static void write_rune(tty_data *tty, trune ch, byte ch_display_width) {
+  /* Try to find out how to display ch */
+  if (ch_display_width == 0) {
+    return;
+  }
+  if ((tty->Flags & TTY_NEEDWRAP) || /**/
+      (ch_display_width == 2 && tty->X >= tty->SizeX - 2)) {
     cr(tty);
     lf(tty);
   }
   if (tty->Flags & TTY_INSERT) {
-    insert_char(tty, 1);
+    insert_char(tty, ch_display_width);
   }
-  dirty_tty(tty, tty->X, tty->Y, tty->X, tty->Y);
-  tty->curr_rune = c;
-  *tty->Pos = TCELL(tty->Color, c);
-
-  if (tty->X == tty->SizeX - 1) {
-    if (tty->Flags & TTY_AUTOWRAP) {
-      tty->Flags |= TTY_NEEDWRAP;
-    }
+  dirty_tty(tty, tty->X, tty->Y, tty->X + ch_display_width - 1, tty->Y);
+  const tcolor col = tty->Color;
+  if (ch_display_width == 1) {
+    tty->Pos[0] = TCELL(col, ch);
   } else {
-    tty->X++;
-    tty->Pos++;
+    tty->Pos[0] = TCELL(col, trune_to_wide_left(ch));
+    tty->Pos[1] = TCELL(col, trune_to_wide_right(ch));
   }
+
+  if (tty->X < tty->SizeX - ch_display_width) {
+    tty->X += ch_display_width;
+    tty->Pos += ch_display_width;
+  } else if (tty->Flags & TTY_AUTOWRAP) {
+    tty->Flags |= TTY_NEEDWRAP;
+  }
+}
+
+inline byte char_display_width(trune ch) {
+  return ch <= 126  ? (byte)(ch >= 32)
+         : ch < 256 ? (byte)(ch >= 160 && ch != 173)
+                    : Tutf_codepoint_display_width(ch);
 }
 
 /* this is the main entry point */
 static bool TtyWriteCharsetOrUtf8(Twindow w, uldat len, const char *chars, bool force_utf8) {
   tty_data *tty;
-  trune c;
-  bool utf8_in_use, printable, disp_ctrl, state_normal;
+  trune ch;
+  byte ch_display_width;
+  bool utf8_in_use, disp_ctrl, state_normal;
 
   if (!w || !W_USE(w, USECONTENTS) || !w->USE.C.TtyData) {
     return false;
@@ -1997,7 +2013,7 @@ static bool TtyWriteCharsetOrUtf8(Twindow w, uldat len, const char *chars, bool 
   tty = common(w);
 
   while (!(tty->Flags & TTY_STOPPED) && len) {
-    c = (byte)*chars++;
+    ch = (byte)*chars++;
     len--;
 
     /* If the original code was a control character we only allow a glyph
@@ -2012,38 +2028,42 @@ static bool TtyWriteCharsetOrUtf8(Twindow w, uldat len, const char *chars, bool 
       utf8_in_use = tty->utf8 && !disp_ctrl;
 
       if (force_utf8 || utf8_in_use) {
-        if (c & 0x80) {
-          if (!combine_utf8(tty, &c)) {
+        if (ch & 0x80) {
+          if (!combine_utf8(tty, &ch)) {
             continue;
           }
         } else {
           tty->utf8_count = 0;
         }
-        printable = c >= 32 && c != 127 && c != 128 + 27;
+        ch_display_width = char_display_width(ch);
 
-        if (printable && c < 128) {
+        if (ch_display_width && ch < 128) {
           // apply G[] charsets also in UTF-8 mode
-          c = applyG(tty, (byte)c);
+          ch = applyG(tty, (byte)ch);
         }
 
       } else {
         if (tty->Flags & TTY_SETMETA) {
-          c |= 0x80;
+          ch |= 0x80;
         }
-        printable = (c >= 32 || !(((disp_ctrl ? CTRL_ALWAYS : CTRL_ACTION) >> c) & 1)) &&
-                    (c != 127 || disp_ctrl) && (c != 128 + 27);
+        ch_display_width =
+            byte((ch >= 32 || !(((disp_ctrl ? CTRL_ALWAYS : CTRL_ACTION) >> ch) & 1)) &&
+                 (ch != 127 || disp_ctrl) && (ch != 128 + 27));
 
-        if (printable) {
-          c = applyG(tty, (byte)c);
+        if (ch_display_width != 0) {
+          ch = applyG(tty, (byte)ch);
         }
       }
     } else {
-      utf8_in_use = printable = false;
+      utf8_in_use = false;
+      ch_display_width = 0;
     }
-    if (printable && state_normal) {
-      write_rune(tty, c);
+    if (ch_display_width != 0 && state_normal) {
+      tty->curr_rune = ch;
+      tty->curr_rune_width = ch_display_width;
+      write_rune(tty, ch, ch_display_width);
     } else {
-      ctrl(tty, (byte)c);
+      ctrl(tty, (byte)ch);
     }
     /* don't flush here, it just decreases performance */
     /* flush_tty(); */
@@ -2063,7 +2083,7 @@ bool TtyWriteUtf8(Twindow w, uldat len, const char *utf8_bytes) {
 /* similar to TtyWriteUtf8(), but writes UTF-32 */
 bool TtyWriteTRune(Twindow w, uldat len, const trune *runes) {
   tty_data *tty;
-  trune c;
+  trune ch;
   bool ok;
 
   if (!w || !W_USE(w, USECONTENTS) || !w->USE.C.TtyData) {
@@ -2075,42 +2095,23 @@ bool TtyWriteTRune(Twindow w, uldat len, const trune *runes) {
   tty = common(w);
 
   while (!(tty->Flags & TTY_STOPPED) && len) {
-    c = *runes++;
+    ch = *runes++;
     len--;
 
-    if (c < 0x100) {
+    if (ch < 0x100) {
       if (tty->Flags & TTY_SETMETA) {
-        c |= 0x80;
+        ch |= 0x80;
       }
       /* If the original code < 32, interpret as control character */
-      ok = (c >= 32 || !(((tty->Flags & TTY_DISPCTRL ? CTRL_ALWAYS : CTRL_ACTION) >> c) & 1)) &&
-           (c != 127 || (tty->Flags & TTY_DISPCTRL)) && (c != 128 + 27);
+      ok = (ch >= 32 || !(((tty->Flags & TTY_DISPCTRL ? CTRL_ALWAYS : CTRL_ACTION) >> ch) & 1)) &&
+           (ch != 127 || (tty->Flags & TTY_DISPCTRL)) && (ch != 128 + 27);
     } else {
       ok = true;
     }
     if (ok && tty->State == ESnormal) {
-
-      /* Now try to find out how to display it */
-      if (tty->Flags & TTY_NEEDWRAP) {
-        cr(tty);
-        lf(tty);
-      }
-      if (tty->Flags & TTY_INSERT) {
-        insert_char(tty, 1);
-      }
-      dirty_tty(tty, tty->X, tty->Y, tty->X, tty->Y);
-      *tty->Pos = TCELL(tty->Color, c);
-
-      if (tty->X == tty->SizeX - 1) {
-        if (tty->Flags & TTY_AUTOWRAP) {
-          tty->Flags |= TTY_NEEDWRAP;
-        }
-      } else {
-        tty->X++;
-        tty->Pos++;
-      }
+      write_rune(tty, ch, char_display_width(ch));
     } else {
-      ctrl(tty, (byte)c);
+      ctrl(tty, (byte)ch);
     }
   }
   flush_tty(tty);

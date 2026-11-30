@@ -98,7 +98,7 @@ public:
   int gpm_keys;
 #endif
 
-  static void DrawRune(Tdisplay hw, trune h);
+  static void DrawRune(Tdisplay hw, trune r);
   static void FlushHW(Tdisplay hw);
   static bool InitHW(Tdisplay hw);
   static void QuitHW(Tdisplay hw);
@@ -305,24 +305,29 @@ TW_ATTR_HIDDEN void tty_driver::FlushHW(Tdisplay hw) {
   hw->clrFlush();
 }
 
-TW_ATTR_HIDDEN void tty_driver::DrawRune(Tdisplay hw, trune h) {
+TW_ATTR_HIDDEN void tty_driver::DrawRune(Tdisplay hw, trune r) {
   uldat len;
   char buf[4];
-
-  if (h <= 0x7FF) {
-    buf[0] = (h >> 6) | 0xC0;
-    buf[1] = (h & 0x3F) | 0x80;
+  if (trune_is_wide(r)) {
+    if (trune_is_wide_right(r)) {
+      return;
+    }
+    r = trune_wide_to_utf32(r);
+  }
+  if (r <= 0x7FF) {
+    buf[0] = (r >> 6) | 0xC0;
+    buf[1] = (r & 0x3F) | 0x80;
     len = 2;
-  } else if (h <= 0xFFFF) {
-    buf[0] = (h >> 12) | 0xE0;
-    buf[1] = ((h >> 6) & 0x3F) | 0x80;
-    buf[2] = (h & 0x3F) | 0x80;
+  } else if (r <= 0xFFFF) {
+    buf[0] = (r >> 12) | 0xE0;
+    buf[1] = ((r >> 6) & 0x3F) | 0x80;
+    buf[2] = (r & 0x3F) | 0x80;
     len = 3;
   } else {
-    buf[0] = (h >> 18) | 0xF0;
-    buf[1] = ((h >> 12) & 0x3F) | 0x80;
-    buf[2] = ((h >> 6) & 0x3F) | 0x80;
-    buf[3] = (h & 0x3F) | 0x80;
+    buf[0] = (r >> 18) | 0xF0;
+    buf[1] = ((r >> 12) & 0x3F) | 0x80;
+    buf[2] = ((r >> 6) & 0x3F) | 0x80;
+    buf[3] = (r & 0x3F) | 0x80;
     len = 4;
   }
   tty_driver *self = ttydriver(hw);

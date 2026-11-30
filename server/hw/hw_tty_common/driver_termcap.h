@@ -222,7 +222,7 @@ TW_ATTR_HIDDEN void tty_driver::termcapDrawSome(Tdisplay hw, dat x, dat y, uldat
   }
 }
 
-TW_ATTR_HIDDEN void tty_driver::termcapDrawTCell(Tdisplay hw, dat x, dat y, tcell V) {
+TW_ATTR_HIDDEN void tty_driver::termcapDrawTCell(Tdisplay hw, dat x, dat y, tcell cl) {
   tty_driver *self = ttydriver(hw);
 
   if (!self->wrapglitch && x == DisplayWidth - 1 && y == DisplayHeight - 1) {
@@ -231,11 +231,11 @@ TW_ATTR_HIDDEN void tty_driver::termcapDrawTCell(Tdisplay hw, dat x, dat y, tcel
   }
   termcapMoveToXY(hw, x, y);
 
-  const tcolor col = TCOLOR(V);
+  const tcolor col = TCOLOR(cl);
   if (col != self->col) {
     genericSetColor(hw, col);
   }
-  const trune r = TRUNE(V);
+  const trune r = TRUNE(cl);
   byte b = (byte)r;
   if (r >= 128) {
     if (self->tty_use_utf8) {

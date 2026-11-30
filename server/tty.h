@@ -105,10 +105,10 @@ public:
                         /* AfterSplit is just Window->Contents */
   tcell *Pos;           /* Pointer to cursor position in buffer */
   tcolor Color, DefColor, saveColor, Underline, HalfInten;
-  uldat nPar, Par[NPAR];
 
   byte Gv[4], saveGv[4], Gi, saveGi;
-  byte utf8, utf8_count;
+  byte utf8, utf8_count, curr_rune_width;
+  uldat nPar, Par[NPAR];
   trune utf8_char;
   trune curr_rune;            /* for ESC [ NNN b i.e. repeat last char NNN times */
   trune (*InvCharset)(trune); /* pointer to trune -> byte translation function */

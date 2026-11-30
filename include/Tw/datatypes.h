@@ -124,7 +124,7 @@ TW_INLINE tcolor TCOL(trgb fg, trgb bg) {
 #ifdef __cplusplus
 extern "C++" {
 TW_INLINE bool trune_is_zerowidth(trune rune) {
-  return rune == 0;
+  return rune < 32;
 }
 TW_INLINE bool trune_is_narrow(trune rune) {
   /* runes in 0x110000 ... 0x17ffff are not used */
@@ -139,6 +139,16 @@ TW_INLINE bool trune_is_wide_left(trune rune) {
 TW_INLINE bool trune_is_wide_right(trune rune) {
   return rune >= 0x1C0000;
 }
+TW_INLINE trune trune_to_wide_left(trune rune) {
+  return rune | 0x180000;
+}
+TW_INLINE trune trune_to_wide_right(trune rune) {
+  return rune | 0x1C0000;
+}
+TW_INLINE trune trune_wide_to_utf32(trune rune) {
+  return rune & ~0x1C0000;
+}
+
 TW_INLINE byte trune_display_width(trune rune) {
   if (rune < 0x180000) {
     /* runes in 0x110000 ... 0x17ffff are not used */
