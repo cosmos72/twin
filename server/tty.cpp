@@ -1967,7 +1967,7 @@ static void write_rune(tty_data *tty, trune ch, byte ch_display_width) {
     return;
   }
   if ((tty->Flags & TTY_NEEDWRAP) || /**/
-      (ch_display_width == 2 && tty->X >= tty->SizeX - 2)) {
+      (ch_display_width == 2 && tty->X >= tty->SizeX - 1)) {
     cr(tty);
     lf(tty);
   }

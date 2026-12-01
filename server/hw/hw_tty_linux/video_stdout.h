@@ -186,7 +186,7 @@ TW_ATTR_HIDDEN void tty_driver::linuxDrawSome(Tdisplay hw, dat x, dat y, uldat l
       if (r >= 128) {
         if (self->tty_use_utf8) {
           /* use utf-8 to output this non-ASCII glyph. */
-          DrawRune(hw, r);
+          DrawRune(hw, r, len ? TRUNE(V[1]) : 0);
           continue;
         } else if (r > 255 || self->tty_charset_to_UTF_32[r] != r) {
           b = self->tty_UTF_32_to_charset(r);
@@ -207,21 +207,25 @@ TW_ATTR_HIDDEN void tty_driver::linuxDrawSome(Tdisplay hw, dat x, dat y, uldat l
   }
 }
 
-TW_ATTR_HIDDEN void tty_driver::linuxDrawTCell(Tdisplay hw, dat x, dat y, tcell V) {
+TW_ATTR_HIDDEN void tty_driver::linuxDrawMouseTCell(Tdisplay hw, dat x, dat y, tcell cl) {
   tty_driver *self = ttydriver(hw);
 
   vt100MoveToXY(hw, x, y);
 
-  const tcolor c = TCOLOR(V);
+  const tcolor c = TCOLOR(cl);
   if (c != self->col) {
     linuxSetColor(hw, c);
   }
-  const trune r = TRUNE(V);
+  trune r = TRUNE(cl);
   byte b = (byte)r;
   if (r >= 128) {
     if (self->tty_use_utf8) {
-      /* use utf-8 to output this non-ASCII glyph. */
-      DrawRune(hw, r);
+      /* use utf-8 to output this non-ASCII characters. */
+      if (trune_is_wide(r)) {
+        /* Linux console does NOT support wide characters, draw instead replacement char 0xFFFD */
+        r = 0xFFFD;
+      }
+      DrawRune(hw, r, r);
       return;
     } else if (r > 255 || self->tty_charset_to_UTF_32[r] != r) {
       b = self->tty_UTF_32_to_charset(r);
@@ -249,7 +253,7 @@ TW_ATTR_HIDDEN void tty_driver::linuxShowMouse(Tdisplay hw) {
   col.fg = (~col.fg ^ thigh) & TRGB_MAX;
   col.bg = (~col.bg ^ thigh) & TRGB_MAX;
 
-  linuxDrawTCell(hw, hw->MouseState.x, hw->MouseState.y, cell);
+  linuxDrawMouseTCell(hw, hw->MouseState.x, hw->MouseState.y, cell);
 
   /* store current cursor state for correct updating */
   hw->XY[1] = hw->MouseState.y;
@@ -266,7 +270,7 @@ TW_ATTR_HIDDEN void tty_driver::linuxHideMouse(Tdisplay hw) {
   dat y = hw->Last_y;
   uldat pos = x + y * (uldat)DisplayWidth;
 
-  linuxDrawTCell(hw, x, y, Video[pos]);
+  linuxDrawMouseTCell(hw, x, y, Video[pos]);
 
   /* store current cursor state for correct updating */
   hw->XY[1] = y;

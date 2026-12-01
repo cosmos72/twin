@@ -202,7 +202,7 @@ TW_ATTR_HIDDEN void tty_driver::termcapDrawSome(Tdisplay hw, dat x, dat y, uldat
       if (r >= 128) {
         if (self->tty_use_utf8) {
           /* use utf-8 to output this non-ASCII glyph */
-          DrawRune(hw, r);
+          DrawRune(hw, r, len ? TRUNE(V[1]) : 0);
           continue;
         } else if (r > 255 || self->tty_charset_to_UTF_32[r] != r) {
           b = self->tty_UTF_32_to_charset(r);
@@ -222,7 +222,7 @@ TW_ATTR_HIDDEN void tty_driver::termcapDrawSome(Tdisplay hw, dat x, dat y, uldat
   }
 }
 
-TW_ATTR_HIDDEN void tty_driver::termcapDrawTCell(Tdisplay hw, dat x, dat y, tcell cl) {
+TW_ATTR_HIDDEN void tty_driver::termcapDrawMouseTCell(Tdisplay hw, dat x, dat y, tcell cell) {
   tty_driver *self = ttydriver(hw);
 
   if (!self->wrapglitch && x == DisplayWidth - 1 && y == DisplayHeight - 1) {
@@ -231,16 +231,22 @@ TW_ATTR_HIDDEN void tty_driver::termcapDrawTCell(Tdisplay hw, dat x, dat y, tcel
   }
   termcapMoveToXY(hw, x, y);
 
-  const tcolor col = TCOLOR(cl);
+  const tcolor col = TCOLOR(cell);
   if (col != self->col) {
     genericSetColor(hw, col);
   }
-  const trune r = TRUNE(cl);
+  const trune r = TRUNE(cell);
   byte b = (byte)r;
   if (r >= 128) {
     if (self->tty_use_utf8) {
-      /* use utf-8 to output this non-ASCII glyph */
-      DrawRune(hw, r);
+      /**
+       * use utf-8 to output this non-ASCII character.
+       * cannot draw half of a wide character => do nothing and hide soft mouse.
+       * ugly, but better than causing visual glitches
+       */
+      if (trune_is_narrow(r)) {
+        DrawRune(hw, r, r);
+      }
       return;
     } else if (r > 255 || self->tty_charset_to_UTF_32[r] != r) {
       b = self->tty_UTF_32_to_charset(r);
@@ -267,7 +273,7 @@ TW_ATTR_HIDDEN void tty_driver::termcapShowMouse(Tdisplay hw) {
   col.fg = (~col.fg ^ thigh) & TRGB_MAX;
   col.bg = (~col.bg ^ thigh) & TRGB_MAX;
 
-  termcapDrawTCell(hw, hw->MouseState.x, hw->MouseState.y, cell);
+  termcapDrawMouseTCell(hw, hw->MouseState.x, hw->MouseState.y, cell);
 
   /* force updating the cursor */
   hw->XY[0] = hw->XY[1] = -1;
@@ -279,7 +285,7 @@ TW_ATTR_HIDDEN void tty_driver::termcapHideMouse(Tdisplay hw) {
   dat y = hw->Last_y;
   uldat pos = x + y * (uldat)DisplayWidth;
 
-  termcapDrawTCell(hw, x, y, Video[pos]);
+  termcapDrawMouseTCell(hw, x, y, Video[pos]);
 
   /* force updating the cursor */
   hw->XY[0] = hw->XY[1] = -1;

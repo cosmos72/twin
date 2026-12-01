@@ -98,7 +98,7 @@ public:
   int gpm_keys;
 #endif
 
-  static void DrawRune(Tdisplay hw, trune r);
+  static void DrawRune(Tdisplay hw, trune r, trune next);
   static void FlushHW(Tdisplay hw);
   static bool InitHW(Tdisplay hw);
   static void QuitHW(Tdisplay hw);
@@ -131,7 +131,7 @@ public:
                             dat DstUp);
   static void linuxDrawSome(Tdisplay hw, dat x, dat y, uldat len);
   static void linuxDrawStart(Tdisplay hw);
-  static void linuxDrawTCell(Tdisplay hw, dat x, dat y, tcell V);
+  static void linuxDrawMouseTCell(Tdisplay hw, dat x, dat y, tcell V);
   static void linuxFlushVideo(Tdisplay hw);
   static void linuxHideMouse(Tdisplay hw);
   static udat linuxLookupKey(Tdisplay hw, udat *ShiftFlags, byte *slen, char *s, byte *retlen,
@@ -177,7 +177,7 @@ public:
   static void termcapDragArea(Tdisplay hw, dat Left, dat Up, dat Rgt, dat Dwn, dat DstLeft,
                               dat DstUp);
   static void termcapDrawSome(Tdisplay hw, dat x, dat y, uldat len);
-  static void termcapDrawTCell(Tdisplay hw, dat x, dat y, tcell V);
+  static void termcapDrawMouseTCell(Tdisplay hw, dat x, dat y, tcell cell);
   static void termcapHideMouse(Tdisplay hw);
   static bool termcapInitVideo(Tdisplay hw);
   static void termcapFlushVideo(Tdisplay hw);
@@ -192,7 +192,7 @@ public:
   static void xtermDragArea(Tdisplay hw, dat Left, dat Up, dat Rgt, dat Dwn, dat DstLeft,
                             dat DstUp);
   static void xtermDrawSome(Tdisplay hw, dat x, dat y, uldat len);
-  static void xtermDrawTCell(Tdisplay hw, dat x, dat y, tcell V);
+  static void xtermDrawMouseTCell(Tdisplay hw, dat x, dat y, tcell cl);
   static void xtermFlushVideo(Tdisplay hw);
   static void xtermHideMouse(Tdisplay hw);
   static bool xtermInitVideo(Tdisplay hw);
@@ -305,12 +305,18 @@ TW_ATTR_HIDDEN void tty_driver::FlushHW(Tdisplay hw) {
   hw->clrFlush();
 }
 
-TW_ATTR_HIDDEN void tty_driver::DrawRune(Tdisplay hw, trune r) {
+TW_ATTR_HIDDEN void tty_driver::DrawRune(Tdisplay hw, trune r, trune next) {
   uldat len;
   char buf[4];
   if (trune_is_wide(r)) {
-    if (trune_is_wide_right(r)) {
-      return; /* also catches invalid trunes */
+    /**
+     * 1. trune_is_wide_right(r) also catches invalid trunes
+     * 2. terminals cannot draw half wide rune:
+     *    draw wide-left rune only if 'next' is the corresponding wide-right rune
+     */
+    if (trune_is_wide_right(r) || !trune_is_wide_right(next) ||
+        trune_wide_to_utf32(r) != trune_wide_to_utf32(next)) {
+      return;
     }
     r = trune_wide_to_utf32(r);
   }

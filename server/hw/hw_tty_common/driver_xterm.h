@@ -162,7 +162,7 @@ TW_ATTR_HIDDEN void tty_driver::xtermDrawSome(Tdisplay hw, dat x, dat y, uldat l
       if (r >= 128) {
         if (self->tty_use_utf8) {
           /* use utf-8 to output this non-ASCII glyph */
-          DrawRune(hw, r);
+          DrawRune(hw, r, len ? TRUNE(V[1]) : 0);
           continue;
         } else if (r > 255 || self->tty_charset_to_UTF_32[r] != r) {
           b = self->tty_UTF_32_to_charset(r);
@@ -182,7 +182,7 @@ TW_ATTR_HIDDEN void tty_driver::xtermDrawSome(Tdisplay hw, dat x, dat y, uldat l
   }
 }
 
-TW_ATTR_HIDDEN void tty_driver::xtermDrawTCell(Tdisplay hw, dat x, dat y, tcell V) {
+TW_ATTR_HIDDEN void tty_driver::xtermDrawMouseTCell(Tdisplay hw, dat x, dat y, tcell cl) {
   tty_driver *self = ttydriver(hw);
 
   if (!self->wrapglitch && x == DisplayWidth - 1 && y == DisplayHeight - 1) {
@@ -191,16 +191,22 @@ TW_ATTR_HIDDEN void tty_driver::xtermDrawTCell(Tdisplay hw, dat x, dat y, tcell 
   }
   vt100MoveToXY(hw, x, y);
 
-  const tcolor col = TCOLOR(V);
+  const tcolor col = TCOLOR(cl);
   if (col != self->col) {
     genericSetColor(hw, col);
   }
-  const trune r = TRUNE(V);
+  const trune r = TRUNE(cl);
   byte b = (byte)r;
   if (r >= 128) {
     if (self->tty_use_utf8) {
-      /* use utf-8 to output this non-ASCII glyph */
-      DrawRune(hw, r);
+      /**
+       * use utf-8 to output this non-ASCII glyph
+       * cannot draw half of a wide character => do nothing and hide soft mouse.
+       * ugly, but better than causing visual glitches
+       */
+      if (trune_is_narrow(r)) {
+        DrawRune(hw, r, r);
+      }
       return;
     } else if (r > 255 || self->tty_charset_to_UTF_32[r] != r) {
       b = self->tty_UTF_32_to_charset(r);
@@ -227,7 +233,7 @@ TW_ATTR_HIDDEN void tty_driver::xtermShowMouse(Tdisplay hw) {
   col.fg = (~col.fg ^ thigh) & TRGB_MAX;
   col.bg = (~col.bg ^ thigh) & TRGB_MAX;
 
-  xtermDrawTCell(hw, hw->MouseState.x, hw->MouseState.y, cell);
+  xtermDrawMouseTCell(hw, hw->MouseState.x, hw->MouseState.y, cell);
 
   /* force updating the cursor */
   hw->XY[0] = hw->XY[1] = -1;
@@ -239,7 +245,7 @@ TW_ATTR_HIDDEN void tty_driver::xtermHideMouse(Tdisplay hw) {
   dat y = hw->Last_y;
   uldat pos = x + y * (uldat)DisplayWidth;
 
-  xtermDrawTCell(hw, x, y, Video[pos]);
+  xtermDrawMouseTCell(hw, x, y, Video[pos]);
 
   /* force updating the cursor */
   hw->XY[0] = hw->XY[1] = -1;

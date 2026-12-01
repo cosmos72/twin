@@ -111,7 +111,7 @@ $SCHEME /dev/stdin << EOF
       ((fx>=? i len))
     (let ((key (vector-ref keys i)))
       ;; skip codepoints 0 ... 126, they are hardcoded
-      (when (fx>=? key #x7f)
+      (when (fx>=? key 127)
         (let ((k (phash key)))
           (vector-set! v k (cons* key 0 (vector-ref v k))))))))
 
