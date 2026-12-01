@@ -121,13 +121,8 @@ TW_INLINE tcolor TCOL(trgb fg, trgb bg) {
 #define TGREEN(rgb) ((byte)((trgb)(rgb) >> 8))
 #define TBLUE(rgb) ((byte)(trgb)(rgb))
 
-#ifdef __cplusplus
-extern "C++" {
 TW_INLINE bool trune_is_valid(trune rune) {
-  return rune < 0x190000;
-}
-TW_INLINE bool trune_is_zerowidth(trune rune) {
-  return rune < 32;
+  return rune >= 32 && rune < 0x190000;
 }
 TW_INLINE bool trune_is_narrow(trune rune) {
   return rune >= 32 && rune < 0x110000;
@@ -153,11 +148,13 @@ TW_INLINE trune trune_wide_to_utf32(trune rune) {
 TW_INLINE byte trune_display_width(trune rune) {
   if (rune < 0x110000) {
     /* runes in 0x110000 ... 0x17ffff are not used */
-    return byte(rune >= 32);
+    return (byte)(rune >= 32);
   }
   return 2;
 }
 
+#ifdef __cplusplus
+extern "C++" {
 TW_INLINE bool operator==(tcolor col1, tcolor col2) {
   return memcmp(&col1, &col2, sizeof(tcolor)) == 0; /* gcc/clang optimize this */
 }

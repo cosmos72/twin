@@ -2047,8 +2047,8 @@ static bool TtyWriteCharsetOrUtf8(Twindow w, uldat len, const char *chars, bool 
           ch |= 0x80;
         }
         ch_display_width =
-            byte((ch >= 32 || !(((disp_ctrl ? CTRL_ALWAYS : CTRL_ACTION) >> ch) & 1)) &&
-                 (ch != 127 || disp_ctrl) && (ch != 128 + 27));
+            (byte)((ch >= 32 || !(((disp_ctrl ? CTRL_ALWAYS : CTRL_ACTION) >> ch) & 1)) &&
+                   (ch != 127 || disp_ctrl) && (ch != 128 + 27));
 
         if (ch_display_width != 0) {
           ch = applyG(tty, (byte)ch);

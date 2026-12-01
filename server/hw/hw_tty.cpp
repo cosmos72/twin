@@ -98,7 +98,7 @@ public:
   int gpm_keys;
 #endif
 
-  static void DrawRune(Tdisplay hw, trune r, trune next);
+  static byte DrawRune(Tdisplay hw, trune r, trune prev, trune next);
   static void FlushHW(Tdisplay hw);
   static bool InitHW(Tdisplay hw);
   static void QuitHW(Tdisplay hw);
@@ -305,39 +305,55 @@ TW_ATTR_HIDDEN void tty_driver::FlushHW(Tdisplay hw) {
   hw->clrFlush();
 }
 
-TW_ATTR_HIDDEN void tty_driver::DrawRune(Tdisplay hw, trune r, trune next) {
-  uldat len;
-  char buf[4];
-  if (trune_is_wide(r)) {
-    /**
-     * 1. trune_is_wide_right(r) also catches invalid trunes
-     * 2. terminals cannot draw half wide rune:
-     *    draw wide-left rune only if 'next' is the corresponding wide-right rune
-     */
-    if (trune_is_wide_right(r) || !trune_is_wide_right(next) ||
-        trune_wide_to_utf32(r) != trune_wide_to_utf32(next)) {
-      return;
+TW_ATTR_HIDDEN byte tty_driver::DrawRune(Tdisplay hw, trune r, trune prev, trune next) {
+  uldat start = 1, end;
+  byte step = 1;
+  char buf[5];
+
+  if (!trune_is_valid(r)) {
+    // invalid rune, draw the replacement char instead
+    r = 0xFFFD;
+  } else if (trune_is_wide(r)) {
+    trune ch = trune_wide_to_utf32(r);
+
+    if (trune_is_wide_left(r) && trune_is_wide_right(next) && ch == trune_wide_to_utf32(next)) {
+      // draw wide-left rune:
+      // draw the whole wide rune, which also draws its wide-right counterpart
+      step = 2;
+    } else if (trune_is_wide_right(r) && trune_is_wide_left(prev) &&
+               ch == trune_wide_to_utf32(prev)) {
+      // draw wide-right rune:
+      // move one char to the left with CTRL+H i.e '\x08' then draw the whole wide rune
+      buf[0] = '\x08';
+      start = 0;
+    } else {
+      // terminals cannot draw half of a wide rune: draw a space instead
+      ch = (trune)' ';
     }
-    r = trune_wide_to_utf32(r);
+    r = ch;
   }
-  if (r <= 0x7FF) {
-    buf[0] = (r >> 6) | 0xC0;
-    buf[1] = (r & 0x3F) | 0x80;
-    len = 2;
-  } else if (r <= 0xFFFF) {
-    buf[0] = (r >> 12) | 0xE0;
-    buf[1] = ((r >> 6) & 0x3F) | 0x80;
+  if (r <= 0x7F) {
+    buf[1] = r;
+    end = 2;
+  } else if (r <= 0x7FF) {
+    buf[1] = (r >> 6) | 0xC0;
     buf[2] = (r & 0x3F) | 0x80;
-    len = 3;
-  } else {
-    buf[0] = (r >> 18) | 0xF0;
-    buf[1] = ((r >> 12) & 0x3F) | 0x80;
+    end = 3;
+  } else if (r <= 0xFFFF) {
+    buf[1] = (r >> 12) | 0xE0;
     buf[2] = ((r >> 6) & 0x3F) | 0x80;
     buf[3] = (r & 0x3F) | 0x80;
-    len = 4;
+    end = 4;
+  } else {
+    buf[1] = (r >> 18) | 0xF0;
+    buf[2] = ((r >> 12) & 0x3F) | 0x80;
+    buf[3] = ((r >> 6) & 0x3F) | 0x80;
+    buf[4] = (r & 0x3F) | 0x80;
+    end = 5;
   }
   tty_driver *self = ttydriver(hw);
-  fwrite(buf, 1, len, self->out);
+  fwrite(buf + start, 1, end - start, self->out);
+  return step;
 }
 
 /*

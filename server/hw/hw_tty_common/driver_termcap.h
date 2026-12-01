@@ -178,31 +178,39 @@ TW_ATTR_HIDDEN void tty_driver::termcapQuitVideo(Tdisplay hw) {
 
 TW_ATTR_HIDDEN void tty_driver::termcapDrawSome(Tdisplay hw, dat x, dat y, uldat len) {
   tty_driver *self = ttydriver(hw);
-  uldat delta = x + y * (uldat)DisplayWidth;
+  const ldat xn = DisplayWidth;
+  const ldat yn = DisplayHeight;
+  ldat delta = x + y * xn;
 
-  if (!self->wrapglitch && delta + len >= (uldat)DisplayWidth * DisplayHeight) {
-    len = (uldat)DisplayWidth * DisplayHeight - delta - 1;
+  if (!self->wrapglitch && delta + len >= (uldat)(xn * yn)) {
+    len = xn * yn - delta - 1;
   }
-  const tcell *V = Video + delta;
-  const tcell *oV = OldVideo + delta;
+  const tcell *V = Video + delta - x;
+  const tcell *oV = OldVideo + delta - x;
+  uldat i;
+  udat step = 1;
   bool sending = false;
 
-  for (; len; V++, oV++, x++, len--) {
-    if (!ValidOldVideo || *V != *oV) {
+  for (i = 0; i < len; i += step, x += step) {
+    step = 1;
+    const tcell cell = V[x];
+    if (!ValidOldVideo || cell != oV[x]) {
       if (!sending) {
         sending = true;
         termcapMoveToXY(hw, x, y);
       }
-      const tcolor col = TCOLOR(*V);
+      const tcolor col = TCOLOR(cell);
       if (col != self->col) {
         genericSetColor(hw, col);
       }
-      const trune r = TRUNE(*V);
+      const trune r = TRUNE(cell);
       byte b = (byte)r;
       if (r >= 128) {
         if (self->tty_use_utf8) {
-          /* use utf-8 to output this non-ASCII glyph */
-          DrawRune(hw, r, len ? TRUNE(V[1]) : 0);
+          // use utf-8 to output this non-ASCII rune, which may be wide
+          const trune prev = x > 0 ? TRUNE(V[x - 1]) : 0;
+          const trune next = x + 1 < xn ? TRUNE(V[x + 1]) : 0;
+          step = DrawRune(hw, r, prev, next);
           continue;
         } else if (r > 255 || self->tty_charset_to_UTF_32[r] != r) {
           b = self->tty_UTF_32_to_charset(r);
@@ -220,9 +228,20 @@ TW_ATTR_HIDDEN void tty_driver::termcapDrawSome(Tdisplay hw, dat x, dat y, uldat
       sending = false;
     }
   }
+  if (i > len) {
+    // moved right too much, in order to draw last wide character.
+    // use CTRL+H to move one character to the left
+    putc('\x08', self->out);
+  }
 }
 
 TW_ATTR_HIDDEN void tty_driver::termcapDrawMouseTCell(Tdisplay hw, dat x, dat y, tcell cell) {
+  // cannot draw half of a wide character => do nothing and hide soft mouse.
+  // ugly, but better than causing visual glitches
+  const trune r = TRUNE(cell);
+  if (trune_is_wide(r)) {
+    return;
+  }
   tty_driver *self = ttydriver(hw);
 
   if (!self->wrapglitch && x == DisplayWidth - 1 && y == DisplayHeight - 1) {
@@ -235,18 +254,11 @@ TW_ATTR_HIDDEN void tty_driver::termcapDrawMouseTCell(Tdisplay hw, dat x, dat y,
   if (col != self->col) {
     genericSetColor(hw, col);
   }
-  const trune r = TRUNE(cell);
   byte b = (byte)r;
   if (r >= 128) {
     if (self->tty_use_utf8) {
-      /**
-       * use utf-8 to output this non-ASCII character.
-       * cannot draw half of a wide character => do nothing and hide soft mouse.
-       * ugly, but better than causing visual glitches
-       */
-      if (trune_is_narrow(r)) {
-        DrawRune(hw, r, r);
-      }
+      // use utf-8 to output this non-ASCII character.
+      (void)DrawRune(hw, r, 0, 0);
       return;
     } else if (r > 255 || self->tty_charset_to_UTF_32[r] != r) {
       b = self->tty_UTF_32_to_charset(r);

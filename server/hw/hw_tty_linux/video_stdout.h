@@ -167,26 +167,38 @@ TW_ATTR_HIDDEN void tty_driver::linuxSetColor(Tdisplay hw, tcolor col) {
 
 TW_ATTR_HIDDEN void tty_driver::linuxDrawSome(Tdisplay hw, dat x, dat y, uldat len) {
   tty_driver *self = ttydriver(hw);
-  const tcell *V = Video + x + y * (ldat)DisplayWidth;
-  const tcell *oV = OldVideo + x + y * (ldat)DisplayWidth;
+  const ldat xn = DisplayWidth;
+  const ldat yn = DisplayHeight;
+  ldat delta = x + y * xn;
+
+  if (!self->wrapglitch && delta + len >= (uldat)(xn * yn)) {
+    len = xn * yn - delta - 1;
+  }
+  const tcell *V = Video + delta - x;
+  const tcell *oV = OldVideo + delta - x;
+  uldat i;
   bool sending = false;
 
-  for (; len; V++, oV++, x++, len--) {
-    if (!ValidOldVideo || *V != *oV) {
+  for (i = 0; i < len; i++, x++) {
+    const tcell cell = V[x];
+    if (!ValidOldVideo || cell != oV[x]) {
       if (!sending) {
         sending = true;
         vt100MoveToXY(hw, x, y);
       }
-      const tcolor c = TCOLOR(*V);
-      if (c != self->col) {
-        linuxSetColor(hw, c);
+      const tcolor col = TCOLOR(cell);
+      if (col != self->col) {
+        linuxSetColor(hw, col);
       }
-      const trune r = TRUNE(*V);
+      const trune r = TRUNE(cell);
       byte b = (byte)r;
       if (r >= 128) {
         if (self->tty_use_utf8) {
-          /* use utf-8 to output this non-ASCII glyph. */
-          DrawRune(hw, r, len ? TRUNE(V[1]) : 0);
+          // use utf-8 to output this non-ASCII rune.
+          //
+          // Linux console does NOT support wide characters,
+          // draw instead replacement char 0xFFFD
+          (void)DrawRune(hw, trune_is_wide(r) ? r : 0xFFFD, 0, 0);
           continue;
         } else if (r > 255 || self->tty_charset_to_UTF_32[r] != r) {
           b = self->tty_UTF_32_to_charset(r);
@@ -212,9 +224,9 @@ TW_ATTR_HIDDEN void tty_driver::linuxDrawMouseTCell(Tdisplay hw, dat x, dat y, t
 
   vt100MoveToXY(hw, x, y);
 
-  const tcolor c = TCOLOR(cl);
-  if (c != self->col) {
-    linuxSetColor(hw, c);
+  const tcolor col = TCOLOR(cl);
+  if (col != self->col) {
+    linuxSetColor(hw, col);
   }
   trune r = TRUNE(cl);
   byte b = (byte)r;
@@ -225,7 +237,7 @@ TW_ATTR_HIDDEN void tty_driver::linuxDrawMouseTCell(Tdisplay hw, dat x, dat y, t
         /* Linux console does NOT support wide characters, draw instead replacement char 0xFFFD */
         r = 0xFFFD;
       }
-      DrawRune(hw, r, r);
+      (void)DrawRune(hw, r, 0, 0);
       return;
     } else if (r > 255 || self->tty_charset_to_UTF_32[r] != r) {
       b = self->tty_UTF_32_to_charset(r);
