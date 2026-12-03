@@ -70,7 +70,7 @@ $SCHEME /dev/stdin << EOF
       (fx<=? #x4E00 n #x9FFF)
       (fx<=? #xF900 n #xFAFF)
       (fx<=? #x20000 n #x3FFFF)))
-
+      
 (let ((in (open-input-file "txt/width2.scm")))
   (do ((obj (read in) (read in)))
       ((eof-object? obj))
@@ -90,7 +90,26 @@ $SCHEME /dev/stdin << EOF
       ((not (fixnum? obj)))
     (hashtable-set! zht obj #t)))
 
-(define p 4027)
+(let ((ranges '((#x180B . #x180F)      ; variation selectors for Mongolian
+                (#xFDD0 . #xFDEF)      ; noncharacters
+                (#xFE00 . #xFE0F)      ; variation selectors
+                (#xE0001 . #xE0001)    ; language tag, deprecated
+                (#xE0020 . #xE007F)    ; tags for national flags, used as zero-width modifiers after #x1F3F4 WAVING BLACK FLAG
+                (#xE0100 . #xE01EF)))) ; variation selectors supplement
+  (do ((l ranges (cdr l)))
+      ((null? l))
+    (let ((lo (caar l))
+          (hi (cdar l)))
+      (do ((i lo (fx1+ i)))
+          ((fx>? i hi))
+        (hashtable-set! zht i #t)))))
+
+(do ((i #xFFFE (fx+ i #x10000))) ; noncharacters #x**FFFE, #x**FFFF
+    ((fx>? i #x10FFFE))
+  (hashtable-set! zht       i  #t)
+  (hashtable-set! zht (fx1+ i) #t))
+
+(define p 2326)
 (define v (make-vector p '()))
 (define (phash x) (fxmod x p))
 
@@ -121,13 +140,16 @@ $SCHEME /dev/stdin << EOF
     ((fx>=? i p))
   (let ((l (vector-ref v i)))
     (if (null? l)
-      (display "  {0,0,0,0},\n")
+      (display "  {0,0,0,0,0,0},\n")
       (let ((other (cddr l)))
         (if (null? other)
-          (printf "  {0x~x, 0, ~s, 0},\n" (car l) (cadr l))
-          (if (null? (cddr other))
-            (printf "  {0x~x, 0x~x, ~s, ~x},\n" (car l) (car other) (cadr l) (cadr other))
-            (error 'make-display-width "hash collision, please find a different prime")))))))
+          (printf "  {0x~x, 0, 0, ~s, 0, 0},\n" (car l) (cadr l))
+          (let ((other2 (cddr other)))
+            (if (null? other2)
+              (printf "  {0x~x, 0x~x, 0, ~s, ~s, 0},\n" (car l) (car other) (cadr l) (cadr other))
+              (if (null? (cddr other2))
+                (printf "  {0x~x, 0x~x, 0x~x, ~s, ~s, ~s},\n" (car l) (car other) (car other2) (cadr l) (cadr other) (cadr other2))
+                (error 'make-display-width "hash collision, please find a different prime")))))))))
 
 (display "};\n\n")
 
