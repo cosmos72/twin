@@ -195,13 +195,17 @@ TW_ATTR_HIDDEN char *XDRIVER::AutodetectFont(const char *family, udat fontwidth,
    *    highest font score (closest to fontwidth X fontheight)
    */
   FcFontSet *fontset = XftListFonts(this->xdisplay, DefaultScreen(this->xdisplay), /**/
-                                    /*XFT_OUTLINE, XftTypeBool, FcTrue,*/          /**/
-                                    /*XFT_SCALABLE, XftTypeBool, FcTrue,*/         /**/
-                                    /*XFT_SPACING, XftTypeInteger, 100,*/          /**/
-                                    /*XFT_SLANT, XftTypeInteger, 0,*/              /**/
+#ifdef TWIN_XFT_EXPERIMENT
                                     XFT_FAMILY, XftTypeString, "Noto Color Emoji", /**/
+#else
+                                    XFT_OUTLINE, XftTypeBool, FcTrue,  /**/
+                                    XFT_SCALABLE, XftTypeBool, FcTrue, /**/
+                                    XFT_SPACING, XftTypeInteger, 100,  /**/
+                                    XFT_SLANT, XftTypeInteger, 0,      /**/
+#endif
                                     (char *)0, XFT_OUTLINE, XFT_SCALABLE, XFT_SPACING, XFT_SLANT,
                                     XFT_WEIGHT, XFT_FAMILY, XFT_FILE, (char *)0);
+
   if (fontset) {
     log(INFO) << "      found monospace fonts: ";
     for (int i = 0; i < fontset->nfont; i++) {
@@ -209,17 +213,21 @@ TW_ATTR_HIDDEN char *XDRIVER::AutodetectFont(const char *family, udat fontwidth,
       FcPattern *fc_pattern;
       FcChar8 *fc_file, *fc_family;
       const char *c_file, *c_family;
+      int weight;
+#undef TWIN_XFT_EXPERIMENT
+#ifdef TWIN_XFT_EXPERIMENT
+      int spacing, slant;
       FcBool outline, scalable;
-      int spacing, slant, weight;
-
-#if 0
-      if (FcPatternGetInteger(fontset->fonts[i], XFT_WEIGHT, 0, &weight) != FcResultMatch) {
-        continue;
-      }
-      if ((weight < FC_WEIGHT_LIGHT) || (weight > FC_WEIGHT_BOLD)) {
-        continue;
-      }
 #endif
+      if (FcPatternGetString(fontset->fonts[i], XFT_FILE, 0, &fc_file) != FcResultMatch) {
+        fc_file = NULL;
+      }
+      c_file = fc_file ? (const char *)fc_file : "";
+      if (FcPatternGetString(fontset->fonts[i], XFT_FAMILY, 0, &fc_family) != FcResultMatch) {
+        fc_family = NULL;
+      }
+      c_family = fc_family ? (const char *)fc_family : "";
+#ifdef TWIN_XFT_EXPERIMENT
       if (FcPatternGetBool(fontset->fonts[i], XFT_OUTLINE, 0, &outline) != FcResultMatch) {
         outline = FcDontCare;
       }
@@ -232,21 +240,22 @@ TW_ATTR_HIDDEN char *XDRIVER::AutodetectFont(const char *family, udat fontwidth,
       if (FcPatternGetInteger(fontset->fonts[i], XFT_SLANT, 0, &spacing) != FcResultMatch) {
         slant = -1;
       }
-      if (FcPatternGetString(fontset->fonts[i], XFT_FILE, 0, &fc_file) != FcResultMatch) {
-        fc_file = NULL;
-      }
-      c_file = fc_file ? (const char *)fc_file : "";
-      if (FcPatternGetString(fontset->fonts[i], XFT_FAMILY, 0, &fc_family) != FcResultMatch) {
-        fc_family = NULL;
-      }
-      c_family = fc_family ? (const char *)fc_family : "";
-      log(INFO) << Chars(", ", i == 0 ? 0 : 2) << Chars::from_c(family) << ", outline "
+      log(INFO) << Chars(", ", i == 0 ? 0 : 2) << Chars::from_c(c_family) << ", outline "
                 << outline                   /**/
                 << ", scalable " << scalable /**/
                 << ", spacing " << spacing   /**/
                 << ", slant " << slant       /**/
                 << ", file " << Chars::from_c(c_file);
       continue;
+#else
+      if (FcPatternGetInteger(fontset->fonts[i], XFT_WEIGHT, 0, &weight) != FcResultMatch) {
+        continue;
+      }
+      if ((weight < FC_WEIGHT_LIGHT) || (weight > FC_WEIGHT_BOLD)) {
+        continue;
+      }
+      log(INFO) << Chars(", ", i == 0 ? 0 : 2) << Chars::from_c(c_family);
+#endif
       if (path ? strstr(c_file, path) != NULL : family ? strstr(c_family, family) != NULL : true) {
         /* ok, font matches requested text */
       } else {
