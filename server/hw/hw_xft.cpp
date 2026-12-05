@@ -53,8 +53,8 @@
 #include "hw_x/util.h"
 #include "hw_x/common.h"
 
-TW_ATTR_HIDDEN void XDRIVER::DrawStringUtf8(int x, int y, int rune_count, const char *string,
-                                            int string_length) {
+TW_ATTR_HIDDEN void xft_driver::DrawStringUtf8(int x, int y, int rune_count, const char *string,
+                                               int string_length) {
   /*
    * XftDrawStringUtf8 doesn't erase the existing character before it draws a new one,
    * and when it draws the new character, it only draws the strokes, so you see some of the previous
@@ -69,7 +69,7 @@ TW_ATTR_HIDDEN void XDRIVER::DrawStringUtf8(int x, int y, int rune_count, const 
                     string_length);
 }
 
-TW_ATTR_HIDDEN void XDRIVER::CopyColor(trgb rgb, unsigned long pixel, XftColor *dst) {
+TW_ATTR_HIDDEN void xft_driver::CopyColor(trgb rgb, unsigned long pixel, XftColor *dst) {
   dst->pixel = pixel;
   dst->color.red = 257 * (udat)TRED(rgb);
   dst->color.green = 257 * (udat)TGREEN(rgb);
@@ -79,7 +79,7 @@ TW_ATTR_HIDDEN void XDRIVER::CopyColor(trgb rgb, unsigned long pixel, XftColor *
 
 /* manage foreground/background colors */
 
-TW_ATTR_HIDDEN void XDRIVER::SetFg(const trgb fg) {
+TW_ATTR_HIDDEN void xft_driver::SetFg(const trgb fg) {
   if (this->xrgb_fg != fg) {
     this->xrgb_fg = fg;
     if (this->xtruecolor) {
@@ -94,7 +94,7 @@ TW_ATTR_HIDDEN void XDRIVER::SetFg(const trgb fg) {
   }
 }
 
-TW_ATTR_HIDDEN void XDRIVER::SetBg(const trgb bg) {
+TW_ATTR_HIDDEN void xft_driver::SetBg(const trgb bg) {
   if (this->xrgb_bg != bg) {
     this->xrgb_bg = bg;
     if (this->xtruecolor) {
@@ -109,13 +109,13 @@ TW_ATTR_HIDDEN void XDRIVER::SetBg(const trgb bg) {
   }
 }
 
-TW_ATTR_HIDDEN void XDRIVER::SetColors(const tcolor col) {
+TW_ATTR_HIDDEN void xft_driver::SetColors(const tcolor col) {
   SetFg(TCOLFG(col));
   SetBg(TCOLBG(col));
 }
 
-TW_ATTR_HIDDEN ldat XDRIVER::CalcFontScore(udat fontwidth, udat fontheight, int weight,
-                                           XftFont *fontp, const char *fontname) {
+TW_ATTR_HIDDEN ldat xft_driver::CalcFontScore(udat fontwidth, udat fontheight, int weight,
+                                              XftFont *fontp, const char *fontname) {
   if (FC_CHARSET_MAP_SIZE >= 256 / 32) {
     FcChar32 map[FC_CHARSET_MAP_SIZE] = {}, *ptr = map, mask = (FcChar32)-1;
     FcChar32 next, first = FcCharSetFirstPage(fontp->charset, map, &next);
@@ -180,7 +180,8 @@ static FcPattern *XSYM(CreateFcPattern)(udat fontheight, FcChar8 *file) {
 }
 
 /* return name of selected font in allocated (char *) */
-TW_ATTR_HIDDEN char *XDRIVER::AutodetectFont(const char *family, udat fontwidth, udat fontheight) {
+TW_ATTR_HIDDEN char *xft_driver::AutodetectFont(const char *family, udat fontwidth,
+                                                udat fontheight) {
   char *fontname = NULL;
   FcPattern *best_pattern = NULL;
   ldat best_score = TW_MINLDAT;
@@ -195,6 +196,7 @@ TW_ATTR_HIDDEN char *XDRIVER::AutodetectFont(const char *family, udat fontwidth,
    *    highest font score (closest to fontwidth X fontheight)
    */
   FcFontSet *fontset = XftListFonts(this->xdisplay, DefaultScreen(this->xdisplay), /**/
+#undef TWIN_XFT_EXPERIMENT
 #ifdef TWIN_XFT_EXPERIMENT
                                     XFT_FAMILY, XftTypeString, "Noto Color Emoji", /**/
 #else
@@ -214,7 +216,6 @@ TW_ATTR_HIDDEN char *XDRIVER::AutodetectFont(const char *family, udat fontwidth,
       FcChar8 *fc_file, *fc_family;
       const char *c_file, *c_family;
       int weight;
-#undef TWIN_XFT_EXPERIMENT
 #ifdef TWIN_XFT_EXPERIMENT
       int spacing, slant;
       FcBool outline, scalable;
@@ -291,19 +292,17 @@ TW_ATTR_HIDDEN char *XDRIVER::AutodetectFont(const char *family, udat fontwidth,
   if (best_pattern) {
     fontname = (char *)FcNameUnparse(best_pattern);
     FcPatternDestroy(best_pattern);
-  } else {
-    fontname = strdup("Mono");
   }
   return fontname;
 }
 
-TW_ATTR_HIDDEN bool XDRIVER::AllocColor(Visual *visual, Colormap colormap, XColor *color,
-                                        unsigned long *pixel, int color_num) {
+TW_ATTR_HIDDEN bool xft_driver::AllocColor(Visual *visual, Colormap colormap, XColor *color,
+                                           unsigned long *pixel, int color_num) {
   XftColor *fcolor;
   XRenderColor rcolor;
 
   if (!(fcolor = (XftColor *)AllocMem0(sizeof(XftColor)))) {
-    log(ERROR) << "      " XSTR(XDRIVER) ".AllocColor(): Out of memory!\n";
+    log(ERROR) << "      xft_driver.AllocColor(): Out of memory!\n";
     return false;
   }
   rcolor.red = color->red;
@@ -321,8 +320,42 @@ TW_ATTR_HIDDEN bool XDRIVER::AllocColor(Visual *visual, Colormap colormap, XColo
   return true;
 }
 
-Tutf_function TW_ATTR_HIDDEN XDRIVER::UTF_32_to_charset_function(const char *charset) {
+TW_ATTR_HIDDEN Tutf_function xft_driver::UTF_32_to_charset_function(const char *charset) {
   (void)charset;
   /* this is sufficient for XftDrawStringUtf8 */
   return UTF_32_identity;
 }
+
+#ifdef HW_XFT_DEBUG
+
+static void DumpUint32(FcChar32 bits) {
+  for (unsigned i = 0; i < 8; ++i) {
+    printf("%X", (unsigned)(bits & 0xF));
+    bits >>= 4;
+  }
+  putchar(' ');
+}
+
+TW_ATTR_HIDDEN void xft_driver::DumpFontCharacters() const {
+  FcCharSet *charset;
+  if (!this->xsfont || !(charset = this->xsfont->charset)) {
+    return;
+  }
+  FcChar32 map[FC_CHARSET_MAP_SIZE];
+  FcChar32 next;
+  FcChar32 page = FcCharSetFirstPage(charset, map, &next);
+  unsigned count = 0;
+  while (page != FC_CHARSET_DONE) {
+    printf("      U+%06X ", (unsigned)page);
+    for (unsigned i = 0; i < FC_CHARSET_MAP_SIZE; i++) {
+      FcChar32 bits = map[i];
+      count += __builtin_popcount(bits);
+      DumpUint32(bits);
+    }
+    putchar('\n');
+    page = FcCharSetNextPage(charset, map, &next);
+  }
+  printf("    character count = %u\n", count);
+  fflush(stdout);
+}
+#endif // HW_XFT_DEBUG

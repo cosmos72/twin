@@ -202,9 +202,9 @@ public:
   }
 
   void swap(Vector &other) NOTHROW {
-    mem::rawswap(data_, other.data_);
-    mem::rawswap(size_, other.size_);
-    mem::rawswap(cap_, other.cap_);
+    mem::swap(data_, other.data_);
+    mem::swap(size_, other.size_);
+    mem::swap(cap_, other.cap_);
   }
 
   /// \return pointer to internal data and transfer its ownership to the caller.

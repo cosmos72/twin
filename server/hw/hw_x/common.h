@@ -94,7 +94,7 @@ TW_ATTR_HIDDEN ldat XDRIVER::FontScoreOf(udat fontwidth, udat fontheight, ldat w
 
 TW_ATTR_HIDDEN bool XDRIVER::LoadFont(const char *fontname, udat fontwidth, udat fontheight) {
   char *alloc_fontname = NULL;
-  byte loaded = false;
+  bool loaded = false;
 
   fontname = alloc_fontname = AutodetectFont(fontname, fontwidth, fontheight);
 #if HW_X_DRIVER == HW_X11
@@ -103,9 +103,10 @@ TW_ATTR_HIDDEN bool XDRIVER::LoadFont(const char *fontname, udat fontwidth, udat
   }
   this->xsfont = XLoadQueryFont(this->xdisplay, fontname);
 #elif HW_X_DRIVER == HW_XFT
-  if (fontname) {
-    this->xsfont = XftFontOpenName(this->xdisplay, DefaultScreen(this->xdisplay), fontname);
+  if (!fontname) {
+    fontname = "Mono";
   }
+  this->xsfont = XftFontOpenName(this->xdisplay, DefaultScreen(this->xdisplay), fontname);
 #endif
 
   if (this->xsfont) {
@@ -122,10 +123,11 @@ TW_ATTR_HIDDEN bool XDRIVER::LoadFont(const char *fontname, udat fontwidth, udat
 
     log(INFO) << "      selected " << this->xwfont << "x" << this->xhfont << " font `"
               << Chars::from_c(fontname) << "'\n";
+#if HW_X_DRIVER == HW_XFT && defined(HW_XFT_DEBUG)
+    this->DumpFontCharacters();
+#endif
   }
-  if (alloc_fontname) {
-    free(alloc_fontname); /* allocated by FcNameUnparse() */
-  }
+  FreeMem(alloc_fontname); /* allocated by FcNameUnparse() or by CloneStr() */
   return loaded;
 }
 

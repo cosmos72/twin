@@ -36,7 +36,7 @@ template <class T> inline T *realloc0(T *addr, size_t old_n, size_t new_n) NOTHR
 }
 
 // may throw if T constructor or assignment operator throws
-template <class T> void rawswap(T &a, T &b) {
+template <class T> void swap(T &a, T &b) {
   const T temp(a);
   a = b;
   b = temp;

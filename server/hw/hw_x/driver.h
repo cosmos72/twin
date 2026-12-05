@@ -2,6 +2,8 @@
 
 #include "stl/view.h"
 
+#undef HW_XFT_DEBUG
+
 class XSYM(color_info) {
 public:
   byte width, shift;
@@ -113,6 +115,9 @@ private:
                             const char *fontname);
   void DrawStringUtf8(int x, int y, int rune_count, const char *string, int string_length);
   static void CopyColor(trgb rgb, unsigned long pixel, XftColor *dst);
+#ifdef HW_XFT_DEBUG
+  void DumpFontCharacters() const;
+#endif
 #endif
   void DrawSome(dat x, dat y, ldat len);
   Tutf_function UTF_32_to_charset_function(const char *charset);

@@ -51,21 +51,21 @@
 #include "hw_x/common.h"
 
 /* manage foreground/background colors */
-TW_ATTR_HIDDEN void XDRIVER::SetFg(const trgb fg) {
+TW_ATTR_HIDDEN void x11_driver::SetFg(const trgb fg) {
   if (this->xrgb_fg != fg) {
     this->xrgb_fg = fg;
     XSetForeground(this->xdisplay, this->xgc, this->xsgc.foreground = ColorToPixel(fg));
   }
 }
 
-TW_ATTR_HIDDEN void XDRIVER::SetBg(const trgb bg) {
+TW_ATTR_HIDDEN void x11_driver::SetBg(const trgb bg) {
   if (this->xrgb_bg != bg) {
     this->xrgb_bg = bg;
     XSetBackground(this->xdisplay, this->xgc, this->xsgc.background = ColorToPixel(bg));
   }
 }
 
-TW_ATTR_HIDDEN void XDRIVER::SetColors(tcolor col) {
+TW_ATTR_HIDDEN void x11_driver::SetColors(tcolor col) {
   SetFg(TCOLFG(col));
   SetBg(TCOLBG(col));
 }
@@ -74,7 +74,7 @@ TW_ATTR_HIDDEN void XDRIVER::SetColors(tcolor col) {
  * return ttrue if each font glyph is either 'narrow' (latin, etc.) or 'wide' (CJK...)
  * with 'wide' characters exactly twice as wide as 'narrow' ones
  */
-TW_ATTR_HIDDEN bool XDRIVER::FontIsDualWidth(const XFontStruct *info) {
+TW_ATTR_HIDDEN bool x11_driver::FontIsDualWidth(const XFontStruct *info) {
   XCharStruct *pc = info->per_char;
   ldat wide = info->max_bounds.width, narrow = info->min_bounds.width, i, n_chars, w;
   if (wide != narrow * 2) {
@@ -99,8 +99,8 @@ TW_ATTR_HIDDEN bool XDRIVER::FontIsDualWidth(const XFontStruct *info) {
 }
 
 /* if font is monospaced, return its score. otherwise return MINLDAT */
-ldat TW_ATTR_HIDDEN XDRIVER::MonospaceFontScore(const XFontStruct *info, udat fontwidth,
-                                                udat fontheight, ldat best_score) {
+TW_ATTR_HIDDEN ldat x11_driver::MonospaceFontScore(const XFontStruct *info, udat fontwidth,
+                                                   udat fontheight, ldat best_score) {
   ldat score = TW_MINLDAT, width = info->min_bounds.width,
        height = (ldat)info->ascent + info->descent, max_width = info->max_bounds.width;
 
@@ -113,7 +113,8 @@ ldat TW_ATTR_HIDDEN XDRIVER::MonospaceFontScore(const XFontStruct *info, udat fo
 }
 
 /* return name of selected font in allocated (char *) */
-TW_ATTR_HIDDEN char *XDRIVER::AutodetectFont(const char *family, udat fontwidth, udat fontheight) {
+TW_ATTR_HIDDEN char *x11_driver::AutodetectFont(const char *family, udat fontwidth,
+                                                udat fontheight) {
   struct {
     const char *wildcard;
     ldat score_adj;
@@ -193,8 +194,8 @@ TW_ATTR_HIDDEN char *XDRIVER::AutodetectFont(const char *family, udat fontwidth,
   return best;
 }
 
-TW_ATTR_HIDDEN bool XDRIVER::AllocColor(Visual *xvisual, Colormap colormap, XColor *color,
-                                        unsigned long *pixel, int color_num) {
+TW_ATTR_HIDDEN bool x11_driver::AllocColor(Visual *xvisual, Colormap colormap, XColor *color,
+                                           unsigned long *pixel, int color_num) {
   (void)xvisual;
   (void)color_num;
   if (XAllocColor(this->xdisplay, colormap, color)) {
@@ -204,7 +205,7 @@ TW_ATTR_HIDDEN bool XDRIVER::AllocColor(Visual *xvisual, Colormap colormap, XCol
   return false;
 }
 
-Tutf_function TW_ATTR_HIDDEN XDRIVER::UTF_32_to_charset_function(const char *charset) {
+TW_ATTR_HIDDEN Tutf_function x11_driver::UTF_32_to_charset_function(const char *charset) {
   const char *s, *fontname = NULL;
   unsigned long prop;
   uldat i;
@@ -231,13 +232,13 @@ Tutf_function TW_ATTR_HIDDEN XDRIVER::UTF_32_to_charset_function(const char *cha
     if (!charset) {
       if (this->xsfont->min_byte1 < this->xsfont->max_byte1) {
         /* font is more than just 8-bit. For now, assume it's unicode */
-        log(WARNING) << "    " XSTR(XDRIVER) ".InitHW(): font `" << Chars::from_c(fontname)
+        log(WARNING) << "    x11_driver.InitHW(): font `" << Chars::from_c(fontname)
                      << "\' has unknown charset encoding,\n"
                         "                assuming Unicode.\n";
         return NULL;
       }
       /* else assume codepage437. gross. */
-      log(WARNING) << "    " XSTR(XDRIVER) ".InitHW(): font `" << Chars::from_c(fontname)
+      log(WARNING) << "    x11_driver.InitHW(): font `" << Chars::from_c(fontname)
                    << "\' has unknown charset encoding,\n"
                       "                assuming charset `CP437' i.e. `VGA'.\n";
       return Tutf_UTF_32_to_CP437;
@@ -252,7 +253,7 @@ Tutf_function TW_ATTR_HIDDEN XDRIVER::UTF_32_to_charset_function(const char *cha
   }
 
   if (i == (uldat)-1) {
-    log(WARNING) << "      " XSTR(XDRIVER) ".InitHW(): libtutf warning: unknown charset `"
+    log(WARNING) << "      x11_driver.InitHW(): libtutf warning: unknown charset `"
                  << Chars::from_c(charset) << "', assuming charset `CP437' i.e. `VGA'.\n";
     return Tutf_UTF_32_to_CP437;
   }
