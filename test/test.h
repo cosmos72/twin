@@ -13,5 +13,6 @@ void test_stl_chars();
 void test_stl_fmt();
 void test_stl_utf8();
 void test_stl_vector();
+void test_stl_hashmap();
 
 #endif /* TWIN_TEST_TEST_H */

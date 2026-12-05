@@ -15,27 +15,30 @@
 
 namespace mem {
 
+/* allocate and return UNINITIALIZED memory */
 template <class T> inline T *alloc(size_t n) NOTHROW {
   return reinterpret_cast<T *>(AllocMem(n * sizeof(T)));
 }
+/* reallocate and return UNINITIALIZED memory */
 template <class T> inline T *realloc(T *addr, size_t /*old_n*/, size_t new_n) NOTHROW {
   return reinterpret_cast<T *>(ReAllocMem(addr, new_n * sizeof(T)));
 }
+/* deallocate memory. does NOT call T[] destructors */
 template <class T> inline void free(T *addr) NOTHROW {
   FreeMem(addr);
 }
 
-/* zero-initialize returned memory */
+/* allocate and return zero-initialized memory */
 template <class T> inline T *alloc0(size_t n) NOTHROW {
   return reinterpret_cast<T *>(AllocMem0(n * sizeof(T)));
 }
 
-/* if new_n > old_n, zero-initialize additional memory */
+/* reallocate memory. if new_n > old_n, zero-initialize additional memory */
 template <class T> inline T *realloc0(T *addr, size_t old_n, size_t new_n) NOTHROW {
   return reinterpret_cast<T *>(ReAllocMem0(addr, old_n * sizeof(T), new_n * sizeof(T)));
 }
 
-// may throw if T constructor or assignment operator throws
+// swap a and b. may throw if T constructor or assignment operator throws */
 template <class T> void swap(T &a, T &b) {
   const T temp(a);
   a = b;

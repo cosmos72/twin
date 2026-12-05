@@ -14,9 +14,10 @@
 
 #include <cstring> // memset()
 
-// dynamically resizeable vector of arbitrary type T, with two constraints:
+// dynamically resizeable vector of arbitrary type T, with three constraints:
 // 1. T must have trivial copy constructor, destructor and assignment operator
-// 2. zero-initializing T must be equivalent to T default constructor
+// 2. zero-initializing T must be equivalent to some T constructor
+// 3. T instances can be compared for equality with std::memcmp()
 template <class T> class Vector : protected Span<T> {
 private:
   typedef Span<T> Base;
@@ -30,9 +31,9 @@ protected:
   size_t cap_;
 
   bool init(size_t n) NOTHROW {
-    data_ = mem::alloc<T>(n);
+    data_ = mem::alloc0<T>(n);
     if (n && !data_) {
-      // mem::alloc() failed
+      // mem::alloc0() failed
       data_ = NULL;
       cap_ = size_ = 0;
       return false;

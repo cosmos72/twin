@@ -1,6 +1,6 @@
 
-#ifndef TWIN_STL_HASHMAP_H
-#define TWIN_STL_HASHMAP_H
+#ifndef TWIN_STL_POWER2_H
+#define TWIN_STL_POWER2_H
 
 #include "stl/macros.h" // NOTHROW
 
@@ -46,4 +46,4 @@ inline size_t ceil_power2(size_t n) NOTHROW {
   return floor_power2((n << 1) - 1);
 }
 
-#endif /* TWIN_STL_HASHMAP_H */
+#endif /* TWIN_STL_POWER2_H */

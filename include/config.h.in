@@ -191,6 +191,9 @@
 /* Define to 1 if you have the <locale.h> header file. */
 #undef HAVE_LOCALE_H
 
+/* Define to 1 if the system has the type 'long long int'. */
+#undef HAVE_LONG_LONG_INT
+
 /* Define to 1 if you have the 'lstat' function. */
 #undef HAVE_LSTAT
 
@@ -453,6 +456,9 @@
 
 /* Define to 1 if you have the 'unlockpt' function. */
 #undef HAVE_UNLOCKPT
+
+/* Define to 1 if the system has the type 'unsigned long long int'. */
+#undef HAVE_UNSIGNED_LONG_LONG_INT
 
 /* Define to 1 if you have the 'usleep' function. */
 #undef HAVE_USLEEP

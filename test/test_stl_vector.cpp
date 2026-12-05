@@ -9,7 +9,7 @@
 #include "stl/any.h"
 #include "stl/string.h"
 
-template <class T> void test_view() {
+template <class T> static void test_view() {
   enum { n = 3 };
   T data[n] = {1, 2, 3};
   View<T> w;
@@ -53,7 +53,7 @@ template <class T> void test_view() {
   assert(w2.data() == data);
 }
 
-template <class T> void test_span() {
+template <class T> static void test_span() {
   enum { n = 3 };
   T data[n] = {1, 2, 3};
   Span<T> s;
@@ -86,7 +86,7 @@ template <class T> void test_span() {
   assert(s2.data() == data);
 }
 
-template <class T> void test_vector() {
+template <class T> static void test_vector() {
   enum { n = 3 };
   T data[n] = {1, 2, 3};
   Vector<T> a;
@@ -123,7 +123,7 @@ template <class T> void test_vector() {
   assert(a.resize(large));
   assert(a.data());
   assert(a.size() == large);
-  assert(!a.resize(size_t(-1) / 2 / sizeof(T)));
+  assert(!a.resize(size_t(-1) / sizeof(T)));
   assert(a.data());
   assert(a.size() == large);
 
@@ -135,7 +135,7 @@ template <class T> void test_vector() {
   assert(a2.size() == large);
 }
 
-void test_string() {
+static void test_string() {
   typedef char T;
   enum { n = 3 };
   T data[n + 1] = "abc";
@@ -161,7 +161,7 @@ void test_string() {
   assert(a.size() == n);
 }
 
-template <class T> void test_any() {
+template <class T> static void test_any() {
   T value(17), copy(0);
   Any any;
   any = value;
@@ -176,11 +176,7 @@ template <class T> void test_any() {
   assert(value == copy);
 }
 
-void swap_string(String &left, String &right) {
-  left.swap(right);
-}
-
-template <class T> void test_T() {
+template <class T> static void test_T() {
   test_view<T>();
   test_span<T>();
   test_vector<T>();

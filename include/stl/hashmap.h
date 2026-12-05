@@ -4,46 +4,45 @@
 
 #include "stl/hash.h"
 #include "stl/vector.h"
-#include "stl/bit.h"
+#include "stl/power2.h"
+#include "stl/mem.h"
+
+#include <new> // new (addr) T
 
 // dynamically resizeable hashmap KEY -> VALUE, with two constraints:
 // 1. Hash<KEY> must be a valid hashing function
 // 2. KEY instances must be comparable with ==
-template <class KEY, class VALUE> class HashMap {
+template <class KEY, class VALUE> class Hashmap {
 public:
   typedef KEY key_type;
   typedef VALUE mapped_type;
   typedef size_t size_type;
 
 public:
-  explicit HashMap(size_type bucket_count = 16)
-      : buckets_(bucket_count ? bucket_count : 1, 0), size_(0), max_load_factor_(0.75f) {
+  explicit Hashmap(size_type bucket_count = 16)
+      : buckets_(ceil_power2(bucket_count)), size_(0), max_load_factor_(0.75f) {
   }
 
-  HashMap(const HashMap &other)
-      : buckets_(other.buckets_.size(), 0), size_(0), max_load_factor_(other.max_load_factor_) {
-    try {
-      size_type i;
+  Hashmap(const Hashmap &other)
+      : buckets_(other.buckets_.size()), size_(0), max_load_factor_(other.max_load_factor_) {
 
-      for (i = 0; i < other.buckets_.size(); ++i) {
-        Node *node = other.buckets_[i];
-
-        while (node) {
-          insert(node->data);
-          node = node->next;
-        }
+    if (buckets_.size() != other.buckets_.size()) {
+      return; // allocation failed
+    }
+    for (size_type i = 0; i < other.buckets_.size(); ++i) {
+      Node *node = other.buckets_[i];
+      while (node) {
+        (void)try_emplace(node->key, node->value);
+        node = node->next;
       }
-    } catch (...) {
-      destroy_nodes();
-      throw;
     }
   }
 
-  ~HashMap() {
-    destroy_nodes();
+  ~Hashmap() {
+    destroy_nodes(buckets_);
   }
 
-  void swap(HashMap &other) {
+  void swap(Hashmap &other) {
     if (this == &other) {
       return;
     }
@@ -86,9 +85,7 @@ public:
 
   VALUE *find(const KEY &key) {
     size_type index = bucket_index(key, buckets_.size());
-
     Node *node = buckets_[index];
-
     while (node) {
       if (key == node->key) {
         return &node->value;
@@ -99,26 +96,30 @@ public:
   }
 
   const VALUE *find(const KEY &key) const {
-    return const_cast<HashMap *>(this)->find(key);
+    return const_cast<Hashmap *>(this)->find(key);
   }
 
   bool contains(const KEY &key) const {
     return find(key) != NULL;
   }
 
-  VALUE *emplace(const KEY &key, const VALUE &value) {
+  /// @return pointer to inserted value if inserted, otherwise NULL
+  VALUE *try_emplace(const KEY &key, const VALUE &value) {
     size_type index = bucket_index(key, buckets_.size());
     Node *node = buckets_[index];
-
     while (node) {
       if (key == node->key) {
-        return NULL;
+        return NULL; // key is already present
       }
       node = node->next;
     }
-    maybe_rehash();
-    index = bucket_index(key, buckets_.size());
-    Node *node = create_node(key, value);
+    if (maybe_rehash() > 0) {
+      index = bucket_index(key, buckets_.size());
+    }
+    node = create_node(key, value);
+    if (!node) {
+      return NULL; // allocation failed
+    }
     node->next = buckets_[index];
     buckets_[index] = node;
     ++size_;
@@ -127,23 +128,23 @@ public:
 
   bool erase(const KEY &key) {
     size_type index = bucket_index(key, buckets_.size());
-    Node *prev = &buckets_[index];
+    Node **addr = &buckets_[index];
     Node *node;
 
-    while ((node = *prev) != NULL) {
+    while ((node = *addr) != NULL) {
       if (key == node->key) {
-        Node *next = destroy_node(node);
-        (*prev)->next = next;
+        *addr = destroy_node(node);
         --size_;
         return true;
       }
-      prev = &node->next;
+      addr = &node->next;
     }
     return false;
   }
 
   void clear() {
-    destroy_nodes();
+    destroy_nodes(buckets_);
+    size_ = 0;
   }
 
   void reserve(size_type count) {
@@ -164,67 +165,68 @@ private:
     }
   };
 
-  typedef std::allocator<Node> node_allocator_type;
-
   static size_type bucket_index(const KEY &key, size_type count) {
-    Hash<Key> hasher;
+    Hash<KEY> hasher;
     return hasher(key) & (count - 1);
   }
 
   static Node *create_node(const KEY &key, const VALUE &value) {
-    return new Node(key, value, NULL);
+    Node *n = mem::alloc<Node>(1);
+    return n ? new (n) Node(key, value, NULL) : n;
   }
 
   /// @return node->next
   static Node *destroy_node(Node *node) {
-    Node *next = node->next;
-    delete node;
-    return next;
+    if (node) {
+      Node *next = node->next;
+      node->~Node();
+      mem::free(node);
+      return next;
+    }
+    return node;
   }
 
-  void destroy_nodes() {
-    for (size_type i = 0, n = < buckets_.size(); i < n; ++i) {
-      Node *node = buckets_[i];
+  static void destroy_nodes(Vector<Node *> &buckets) {
+    for (size_type i = 0; i < buckets.size(); ++i) {
+      Node *node = buckets[i];
       while (node) {
         node = destroy_node(node);
       }
-      buckets_[i] = NULL;
+      buckets[i] = NULL;
     }
-    size_ = 0;
   }
 
-  /// @return false if reallocation failed
-  bool maybe_rehash() {
+  /// @return > 0 if rehashed, 0 if no rehash was needed, < 0 on error
+  int maybe_rehash() {
     if (float(size_ + 1) > float(buckets_.size()) * max_load_factor_) {
-      return rehash(buckets_.size() * 2);
+      return rehash();
     }
-    return true;
+    return 0;
   }
 
-  /// @return false if reallocation failed
-  bool rehash(size_type count) {
-    count = next_power2(count);
-
-    Vector<Node *> new_buckets;
-    if (!new_buckets.resize(count)) {
-      return false;
+  /// @return > 0 if rehashed, 0 if no rehash was needed, < 0 on error
+  int rehash() {
+    size_type bucket_count = buckets_.size() << 1;
+    if (bucket_count == 0) {
+      return -1; // overflow: bucket count is already largest power of 2
+    }
+    Vector<Node *> buckets;
+    if (!buckets.resize(bucket_count)) {
+      return -1; // allocation failed
     }
     size_type i;
     for (i = 0; i < buckets_.size(); ++i) {
       Node *node = buckets_[i];
-
       while (node) {
         Node *next = node->next;
-
-        size_type index = bucket_index(node->key, count);
-
-        node->next = new_buckets[index];
-        new_buckets[index] = node;
-
+        size_type index = bucket_index(node->key, bucket_count);
+        node->next = buckets[index];
+        buckets[index] = node;
         node = next;
       }
     }
-    buckets_.swap(new_buckets);
+    buckets_.swap(buckets);
+    return 1;
   }
 
 private:
