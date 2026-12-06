@@ -17,7 +17,7 @@
 // dynamically resizeable vector of arbitrary type T, with three constraints:
 // 1. T must have trivial copy constructor, destructor and assignment operator
 // 2. zero-initializing T must be equivalent to some T constructor
-// 3. T instances can be compared for equality with std::memcmp()
+// 3. operator== assumes T instances can be compared for equality with std::memcmp()
 template <class T> class Vector : protected Span<T> {
 private:
   typedef Span<T> Base;
@@ -82,17 +82,17 @@ public:
 
   CONSTEXPR Vector() NOTHROW : Base(), cap_(0) {
   }
-  // allocate a copy of addr and store it in this string
-  Vector(const T *addr, size_t n) NOTHROW : Base(), cap_(0) {
-    assign(addr, n);
+  // allocate a copy of array and store it in this Vector
+  Vector(const T *array, size_t n) NOTHROW : Base(), cap_(0) {
+    assign(array, n);
   }
   // all one-argument constructors are explicit because they allocate,
   // thus they mail fail => we require users to explicitly invoke them.
   explicit Vector(size_t n) NOTHROW : Base(), cap_(0) {
     init(n);
   }
-  template <size_t N> explicit Vector(const T (&addr)[N]) NOTHROW : Base(), cap_(0) {
-    assign(addr, N - 1);
+  template <size_t N> explicit Vector(const T (&array)[N]) NOTHROW : Base(), cap_(0) {
+    assign(array, N - 1);
   }
   explicit Vector(const View<T> &other) NOTHROW : Base(), cap_(0) {
     assign(other.data(), other.size());

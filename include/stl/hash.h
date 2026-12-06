@@ -14,11 +14,12 @@ template <class KEY> class Hash;
 
 template <class KEY> class Hash : private is_integral<KEY>::type {
 public:
-  size_t operator()(const KEY &key) const {
+  size_t operator()(const KEY &key) const NOTHROW {
     const size_t offset = sizeof(size_t) >= 8 ? 0xcbf29ce484222325ull : 0x811c9dc5ul;
     const size_t prime = sizeof(size_t) >= 8 ? 0x00000100000001b3ull : 0x01000193ul;
 
-    return (offset ^ key) * prime;
+    size_t h = (offset ^ key) * prime;
+    return h ^ (sizeof(size_t) >= 8 ? h >> 32 : h >> 16);
   }
 };
 

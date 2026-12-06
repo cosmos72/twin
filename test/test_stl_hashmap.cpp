@@ -28,6 +28,7 @@ template <class KEY, class VALUE> static void test_stl_hashmap_KV() {
   assert(m.size() == n);
   for (size_t i = 0; i < n; ++i) {
     KEY k(i);
+    assert(m.find(k) != NULL);
     assert(m.size() == n - i);
     assert(!m.empty());
     assert(m.erase(k));

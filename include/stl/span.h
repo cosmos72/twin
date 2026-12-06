@@ -37,7 +37,8 @@ public:
   }
   CONSTEXPR Span(T *addr, size_t n) NOTHROW : Base(addr, n) {
   }
-
+  Span(Array<T> &other) NOTHROW : Base(other) {
+  }
   Span(Vector<T> &other) NOTHROW : Base(other) {
   }
 
@@ -45,6 +46,10 @@ public:
   // ~Span() = default;
   // operator=(const Span&) = default;
 
+  Span &operator=(Array<T> &other) NOTHROW {
+    ref(other);
+    return *this;
+  }
   Span &operator=(Vector<T> &other) NOTHROW {
     ref(other);
     return *this;
@@ -67,10 +72,11 @@ public:
     data_ = addr;
     size_ = n;
   }
-  void ref(Span other) NOTHROW {
+  void ref(Span<T> other) NOTHROW {
     data_ = other.data_;
     size_ = other.size_;
   }
+  void ref(Array<T> &other) NOTHROW;
   void ref(Vector<T> &other) NOTHROW;
 
   using Base::begin;

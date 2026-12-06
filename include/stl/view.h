@@ -43,6 +43,9 @@ public:
   View(const Span<T> &other) NOTHROW {
     ref(other);
   }
+  View(const Array<T> &other) NOTHROW {
+    ref(other);
+  }
   View(const Vector<T> &other) NOTHROW {
     ref(other);
   }
@@ -55,7 +58,10 @@ public:
     ref(other);
     return *this;
   }
-
+  View &operator=(const Array<T> &other) NOTHROW {
+    ref(other);
+    return *this;
+  }
   View &operator=(const Vector<T> &other) NOTHROW {
     ref(other);
     return *this;
@@ -106,6 +112,7 @@ public:
     size_ = other.size_;
   }
   void ref(const Span<T> &other) NOTHROW;   // defined in stl/span.h
+  void ref(const Array<T> &other) NOTHROW;  // defined in stl/array.h
   void ref(const Vector<T> &other) NOTHROW; // defined in stl/vector.h
 
   const T *begin() const NOTHROW {

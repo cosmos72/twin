@@ -3,7 +3,7 @@
 #define TWIN_STL_HASHMAP_H
 
 #include "stl/hash.h"
-#include "stl/vector.h"
+#include "stl/array.h"
 #include "stl/power2.h"
 #include "stl/mem.h"
 
@@ -13,226 +13,268 @@
 // 1. Hash<KEY> must be a valid hashing function
 // 2. KEY instances must be comparable with ==
 template <class KEY, class VALUE> class Hashmap {
+
+  enum { EMPTY = 0, PRESENT = 1, DELETED = 2, REP = 16 };
+
 public:
   typedef KEY key_type;
   typedef VALUE mapped_type;
   typedef size_t size_type;
 
-public:
-  explicit Hashmap(size_type bucket_count = 16)
-      : buckets_(ceil_power2(bucket_count)), size_(0), max_load_factor_(0.75f) {
+  explicit Hashmap(size_type bucket_count = REP) NOTHROW //
+      : chunks_(ceil_power2(bucket_count / REP)),
+        size_(0),
+        retry_(1),
+        max_load_factor_(0.5f),
+        fail_(false) {
   }
 
-  Hashmap(const Hashmap &other)
-      : buckets_(other.buckets_.size()), size_(0), max_load_factor_(other.max_load_factor_) {
+  Hashmap(const Hashmap &other) NOTHROW //
+      : chunks_(),
+        size_(0),
+        retry_(other.retry_),
+        max_load_factor_(other.max_load_factor_),
+        fail_(false) {
 
-    if (buckets_.size() != other.buckets_.size()) {
-      return; // allocation failed
+    if (chunks_.init(other.chunks_)) {
+      size_ = other.size();
+    } else {
+      fail_ = true; // allocation failed
     }
-    for (size_type i = 0; i < other.buckets_.size(); ++i) {
-      Node *node = other.buckets_[i];
-      while (node) {
-        (void)try_emplace(node->key, node->value);
-        node = node->next;
-      }
+  }
+
+  ~Hashmap() NOTHROW {
+    delete_chunks(chunks_);
+  }
+
+  void swap(Hashmap &other) NOTHROW {
+    if (this != &other) {
+      mem::swap(chunks_, other.chunks_);
+      mem::swap(size_, other.size_);
+      mem::swap(max_load_factor_, other.max_load_factor_);
     }
   }
 
-  ~Hashmap() {
-    destroy_nodes(buckets_);
-  }
-
-  void swap(Hashmap &other) {
-    if (this == &other) {
-      return;
-    }
-    buckets_.swap(other.buckets_);
-
-    size_type tmp_size = size_;
-    size_ = other.size_;
-    other.size_ = tmp_size;
-
-    float tmp_load = max_load_factor_;
-    max_load_factor_ = other.max_load_factor_;
-    other.max_load_factor_ = tmp_load;
-  }
-
-  size_type size() const {
+  size_type size() const NOTHROW {
     return size_;
   }
 
-  bool empty() const {
+  bool empty() const NOTHROW {
     return size_ == 0;
   }
 
-  size_type bucket_count() const {
-    return buckets_.size();
+  size_type bucket_count() const NOTHROW {
+    return chunks_.size() * REP;
   }
 
-  float load_factor() const {
-    return float(size_) / float(buckets_.size());
+  float load_factor() const NOTHROW {
+    return float(size_) / float(bucket_count());
   }
 
-  void max_load_factor(float value) {
-    if (value > 0.0f) {
-      max_load_factor_ = value;
-    }
-  }
-
-  float max_load_factor() const {
+  float max_load_factor() const NOTHROW {
     return max_load_factor_;
   }
 
-  VALUE *find(const KEY &key) {
-    size_type index = bucket_index(key, buckets_.size());
-    Node *node = buckets_[index];
-    while (node) {
-      if (key == node->key) {
-        return &node->value;
+  void max_load_factor(float load_factor) NOTHROW {
+    if (load_factor > 0.0f) {
+      max_load_factor_ = load_factor;
+    }
+  }
+
+  VALUE *find(const KEY &key) NOTHROW {
+    const size_type bucket_n = bucket_count();
+    const size_type index = bucket_index(key, bucket_n);
+    for (size_type retry = 0; retry < retry_; retry++) {
+      const size_type pos = position(index, retry, bucket_n);
+      Chunk &chunk = chunks_[pos / REP];
+      unsigned offset = pos & (REP - 1);
+      switch (chunk.flag_[offset]) {
+      case EMPTY:
+        return NULL;
+      case PRESENT:
+        if (key == chunk.key_[offset]) {
+          return &chunk.value_[offset];
+        }
+        /*FALLTHROUGH*/
+      case DELETED:
+      default:
+        continue;
       }
-      node = node->next;
     }
     return NULL;
   }
 
-  const VALUE *find(const KEY &key) const {
+  const VALUE *find(const KEY &key) const NOTHROW {
     return const_cast<Hashmap *>(this)->find(key);
   }
 
-  bool contains(const KEY &key) const {
+  bool contains(const KEY &key) const NOTHROW {
     return find(key) != NULL;
   }
 
   /// @return pointer to inserted value if inserted, otherwise NULL
-  VALUE *try_emplace(const KEY &key, const VALUE &value) {
-    size_type index = bucket_index(key, buckets_.size());
-    Node *node = buckets_[index];
-    while (node) {
-      if (key == node->key) {
-        return NULL; // key is already present
-      }
-      node = node->next;
+  VALUE *try_emplace(const KEY &key, const VALUE &value) NOTHROW {
+    maybe_rehash();
+  again:
+    size_type retry = 0;
+    VALUE *ret = insert_no_rehash(chunks_, key, value, retry);
+    if (!ret && rehash() > 0) {
+      goto again;
     }
-    if (maybe_rehash() > 0) {
-      index = bucket_index(key, buckets_.size());
+    if (retry_ < retry) {
+      retry_ = retry;
     }
-    node = create_node(key, value);
-    if (!node) {
-      return NULL; // allocation failed
+    if (ret) {
+      ++size_;
     }
-    node->next = buckets_[index];
-    buckets_[index] = node;
-    ++size_;
-    return &node->value;
+    return ret;
   }
 
-  bool erase(const KEY &key) {
-    size_type index = bucket_index(key, buckets_.size());
-    Node **addr = &buckets_[index];
-    Node *node;
-
-    while ((node = *addr) != NULL) {
-      if (key == node->key) {
-        *addr = destroy_node(node);
-        --size_;
-        return true;
+  bool erase(const KEY &key) NOTHROW {
+    const size_type bucket_n = bucket_count();
+    const size_type index = bucket_index(key, bucket_n);
+    for (size_type retry = 0; retry < retry_; retry++) {
+      const size_type pos = position(index, retry, bucket_n);
+      Chunk &chunk = chunks_[pos / REP];
+      const unsigned offset = pos & (REP - 1);
+      switch (chunk.flag_[offset]) {
+      case EMPTY:
+        return false; // key not found
+      case PRESENT:
+        if (key == chunk.key_[offset]) {
+          --size_;
+          chunk.delete_node(offset);
+          return true;
+        }
+      case DELETED:
+      default:
+        continue;
       }
-      addr = &node->next;
     }
-    return false;
+    return false; // key not found
   }
 
   void clear() {
-    destroy_nodes(buckets_);
+    delete_chunks(chunks_);
     size_ = 0;
-  }
-
-  void reserve(size_type count) {
-    size_type required = size_type(float(count) / max_load_factor_) + 1;
-
-    if (required > buckets_.size()) {
-      rehash(required);
-    }
+    fail_ = false;
+    retry_ = 1;
   }
 
 private:
-  struct Node {
-    const KEY key;
-    VALUE value;
-    Node *next;
+  static size_type position(size_type index, size_type retry, size_type bucket_n) NOTHROW {
+    return (index + retry) & (bucket_n - 1);
+  }
 
-    Node(const KEY &k, const VALUE &v, Node *n) : key(k), value(v), next(n) {
+  class Chunk {
+  public:
+    unsigned char flag_[REP];
+    KEY key_[REP];
+    VALUE value_[REP];
+
+    Chunk() NOTHROW {
+      std::memset(flag_, EMPTY, sizeof(flag_));
+    }
+
+    ~Chunk() NOTHROW {
+      delete_nodes();
+    }
+
+    void delete_nodes() NOTHROW {
+      for (unsigned i = 0; i < REP; ++i) {
+        delete_node(i);
+      }
+    }
+
+    void delete_node(unsigned i) NOTHROW {
+      if (i < REP && flag_[i] == PRESENT) {
+        value_[i].~VALUE();
+        key_[i].~KEY();
+        flag_[i] = DELETED;
+      }
+    }
+
+    VALUE *create_node(unsigned i, const KEY &key, const VALUE &value) {
+      // if (i < REP && flag_[i] != PRESENT)
+      new (&key_[i]) KEY(key);       // placement new
+      new (&value_[i]) VALUE(value); // placement new
+      flag_[i] = PRESENT;
+      return &value_[i];
     }
   };
 
-  static size_type bucket_index(const KEY &key, size_type count) {
+  static size_type bucket_index(const KEY &key, size_type count) NOTHROW {
     Hash<KEY> hasher;
     return hasher(key) & (count - 1);
   }
 
-  static Node *create_node(const KEY &key, const VALUE &value) {
-    Node *n = mem::alloc<Node>(1);
-    return n ? new (n) Node(key, value, NULL) : n;
-  }
-
-  /// @return node->next
-  static Node *destroy_node(Node *node) {
-    if (node) {
-      Node *next = node->next;
-      node->~Node();
-      mem::free(node);
-      return next;
-    }
-    return node;
-  }
-
-  static void destroy_nodes(Vector<Node *> &buckets) {
-    for (size_type i = 0; i < buckets.size(); ++i) {
-      Node *node = buckets[i];
-      while (node) {
-        node = destroy_node(node);
-      }
-      buckets[i] = NULL;
+  static void delete_chunks(Array<Chunk> &chunks) {
+    for (size_type i = 0; i < chunks.size(); ++i) {
+      chunks[i].delete_nodes();
     }
   }
 
   /// @return > 0 if rehashed, 0 if no rehash was needed, < 0 on error
   int maybe_rehash() {
-    if (float(size_ + 1) > float(buckets_.size()) * max_load_factor_) {
+    if (float(size_ + 1) > float(bucket_count()) * max_load_factor_) {
       return rehash();
     }
     return 0;
   }
 
-  /// @return > 0 if rehashed, 0 if no rehash was needed, < 0 on error
+  /// @return > 0 if rehashed, < 0 on error
   int rehash() {
-    size_type bucket_count = buckets_.size() << 1;
-    if (bucket_count == 0) {
-      return -1; // overflow: bucket count is already largest power of 2
+    const size_type bucket_n = bucket_count() << 1;
+    if (bucket_n == 0) {
+      fail_ = true; // overflow: bucket count is already largest power of 2
+      return -1;
     }
-    Vector<Node *> buckets;
-    if (!buckets.resize(bucket_count)) {
+    const size_type chunk_n = bucket_n / REP;
+    Array<Chunk> chunks(chunk_n);
+    if (chunks.size() != chunk_n) {
+      fail_ = true;
       return -1; // allocation failed
     }
-    size_type i;
-    for (i = 0; i < buckets_.size(); ++i) {
-      Node *node = buckets_[i];
-      while (node) {
-        Node *next = node->next;
-        size_type index = bucket_index(node->key, bucket_count);
-        node->next = buckets[index];
-        buckets[index] = node;
-        node = next;
+    size_type retry = 0;
+    for (size_type i = 0; i < chunks_.size(); ++i) {
+      Chunk &chunk = chunks_[i];
+      for (size_type j = 0; j < REP; ++j) {
+        if (!insert_no_rehash(chunks, chunk.key_[j], chunk.value_[j], retry)) {
+          fail_ = true;
+          return -1; // too many collisions
+        }
       }
     }
-    buckets_.swap(buckets);
+    retry_ = retry;
+    chunks_.swap(chunks);
     return 1;
   }
 
+  static VALUE *insert_no_rehash(Array<Chunk> &chunks, const KEY &key, const VALUE &value,
+                                 size_type &retry_out) {
+    const size_type bucket_n = chunks.size() * REP;
+    const size_type index = bucket_index(key, bucket_n);
+    for (size_type retry = 0; retry < bucket_n; retry++) {
+      const size_type pos = position(index, retry, bucket_n);
+      Chunk &chunk = chunks[pos / REP];
+      unsigned offset = pos & (REP - 1);
+      if (chunk.flag_[offset] == PRESENT) {
+        continue;
+      }
+      if (retry_out <= retry) {
+        retry_out = retry + 1;
+      }
+      return chunk.create_node(offset, key, value);
+    }
+    return NULL;
+  }
+
 private:
-  Vector<Node *> buckets_;
+  Array<Chunk> chunks_;
   size_type size_;
+  size_type retry_;
   float max_load_factor_;
+  bool fail_;
 };
 
 #endif /* TWIN_STL_HASHMAP_H */

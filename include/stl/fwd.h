@@ -11,8 +11,10 @@
 
 #include "stl/macros.h"
 
+template <class T> class Array;
 class Chars;
 template <class T> class Fmt;
+template <class KEY, class VALUE> class Hashmap;
 template <class T> class Span;
 class String;
 template <class T> class Vector;
