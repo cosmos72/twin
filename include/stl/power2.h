@@ -22,7 +22,6 @@ inline size_t floor_power2(size_t n) NOTHROW {
   const unsigned zeroes = __builtin_clzl(n);
   return max_power2 >> zeroes;
 #else
-  --n;
   n |= n >> 1;
   n |= n >> 2;
   n |= n >> 4;
@@ -40,7 +39,8 @@ inline size_t floor_power2(size_t n) NOTHROW {
 inline size_t ceil_power2(size_t n) NOTHROW {
   const size_t max_n = ~(size_t)0;
   const size_t max_power2 = ~(max_n >> 1);
-  if (n - 1 >= max_power2) {
+  if (n - 1 >= max_power2 - 1) {
+    // also catches n == 0
     return n ? max_power2 : 1;
   }
   return floor_power2((n << 1) - 1);
