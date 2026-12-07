@@ -78,7 +78,7 @@ TW_ATTR_HIDDEN int XDRIVER::check_hw_name(char *hw_name) {
 
 TW_ATTR_HIDDEN bool XDRIVER::InitHW(Tdisplay hw) {
   XDRIVER *self;
-  if (!(hw->Private = self = (XDRIVER *)AllocMem0(sizeof(XDRIVER)))) {
+  if (!(hw->Private = self = mem::alloc0<XDRIVER>())) {
     log(ERROR) << "      " XSTR(XDRIVER) ".InitHW() Out of memory!\n";
     return false;
   }
@@ -461,7 +461,7 @@ TW_ATTR_HIDDEN void XDRIVER::QuitHW(Tdisplay hw) {
   if (self) {
     self->QuitHW();
 
-    FreeMem(hw->Private);
+    mem::free(self);
     hw->Private = NULL;
   }
 }

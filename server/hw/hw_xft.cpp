@@ -435,7 +435,6 @@ TW_ATTR_HIDDEN void xft_driver::UpdateFontMap(unsigned font_index, const FcCharS
   FcChar32 next;
   FcChar32 page = FcCharSetFirstPage(charset, map, &next);
   while (page != FC_CHARSET_DONE) {
-    printf("      U+%06X ", (unsigned)page);
     for (unsigned i = 0; i < FC_CHARSET_MAP_SIZE; ++i) {
       FcChar32 bits = map[i];
       for (unsigned j = 0; bits && j < 32; ++j) {
