@@ -88,7 +88,7 @@ public:
     for (size_type retry = 0; retry < max_retry; retry++) {
       index = next_index(index, retry, bucket_n);
       Chunk &chunk = chunks_[index / REP];
-      unsigned offset = index & (REP - 1);
+      const unsigned offset = index & (REP - 1);
       switch (chunk.flag_[offset]) {
       case EMPTY:
         return NULL;
@@ -113,8 +113,8 @@ public:
     return find(key) != NULL;
   }
 
-  /// @return if key was not present, return pointer to inserted value and true,
-  /// if key was already present. return pointer to its corresponding value and false.
+  /// if key was not present, return pointer to inserted value and true,
+  /// otherwise return pointer to value corresponding to existing key and false.
   insert_result_type try_emplace(const KEY &key, const VALUE &value) NOTHROW {
     maybe_rehash();
     insert_result_type ret = insert_no_rehash(chunks_, key, value);
@@ -253,8 +253,8 @@ private:
     return 1;
   }
 
-  /// @return if key was not present, pointer to inserted value and true,
-  /// if key was already present. pointer to its corresponding value and false.
+  /// if key was not present, return pointer to inserted value and true,
+  /// otherwise return pointer to value corresponding to existing key and false.
   ///
   /// if key was NOT present, always succeeds under the preconditions:
   /// 1. size() is a power of 2
@@ -268,7 +268,7 @@ private:
     for (size_type retry = 0; retry < bucket_n; retry++) {
       index = next_index(index, retry, bucket_n);
       Chunk &chunk = chunks[index / REP];
-      unsigned offset = index & (REP - 1);
+      const unsigned offset = index & (REP - 1);
       if (chunk.flag_[offset] == PRESENT) {
         if (chunk.key_[offset] == key) {
           return std::make_pair(&chunk.value_[offset], false);
