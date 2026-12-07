@@ -48,7 +48,7 @@ TW_ATTR_HIDDEN void xft_driver::DrawCell(dat x, dat y, tcolor col, tcell cell) {
   DrawCells(x, y, col, &cell, 1);
 }
 
-TW_ATTR_HIDDEN void xft_driver::DrawCells(dat x, dat y, tcolor col, const tcell *cells, int len) {
+TW_ATTR_HIDDEN void xft_driver::DrawCells(dat x, dat y, tcolor col, const tcell *cells, udat len) {
   SetColors(col);
   /*
    * XftDrawStringUtf8 doesn't erase the existing character before it draws a new one,
@@ -56,29 +56,46 @@ TW_ATTR_HIDDEN void xft_driver::DrawCells(dat x, dat y, tcolor col, const tcell 
    * previous character "underneath" the new one. Solution: first draw a rectangle using
    * background color, then draw the text on top of it using foreground color.
    */
-  const int startx = (x - this->xhw_startx) * this->xwfont;
+  int startx = (x - this->xhw_startx) * this->xwfont;
   const int starty = (y - this->xhw_starty) * this->xhfont;
-  XftFont *font = this->xsfonts[0];
+  XftFont *font = this->xtfonts[0];
+
   XftDrawRect(this->xtdraw, this->xtbg, startx, starty, len * font->max_advance_width,
               font->ascent + font->descent);
 
-  int buf_n = 0;
-  FcChar8 buf[TW_SMALLBUFF * 4]; /* enough space for 4-byte UTF-8 */
+  unsigned rune_n = 0;
+  unsigned buf_n = 0;
+  FcChar8 buf[TW_SMALLBUFF * 4 + 3]; /* enough space for 4-byte UTF-8 sequence */
 
   for (int i = 0; i < len; ++i) {
     trune r = TRUNE(cells[i]);
-    if (trune_is_wide(r)) {
+    const bool wide = trune_is_wide(r);
+    if (wide) {
       if (trune_is_wide_right(r)) {
         continue;
       }
       r = trune_wide_to_utf32(r);
     }
+    XftFont *rfont = (r >= 32 && r <= 126) ? this->xtfonts[0] : FontForRune(r);
+    if (buf_n >= TW_SMALLBUFF * 4 || font != rfont) {
+      XftDrawStringUtf8(this->xtdraw, this->xtfg, font, /**/
+                        startx, starty + font->ascent, buf, buf_n);
+      startx += rune_n * this->xwfont;
+      font = rfont;
+      buf_n = 0;
+      rune_n = 0;
+    }
+
     const Utf8 u(r);
     const size_t u_len = u.size();
     memcpy(buf + buf_n, u.data(), u_len);
     buf_n += u_len;
+    rune_n++;
   }
-  XftDrawStringUtf8(this->xtdraw, this->xtfg, font, startx, starty + font->ascent, buf, buf_n);
+  if (buf_n) {
+    XftDrawStringUtf8(this->xtdraw, this->xtfg, font, /**/
+                      startx, starty + font->ascent, buf, buf_n);
+  }
 }
 
 #include "hw_x/util.h"
@@ -225,7 +242,7 @@ TW_ATTR_HIDDEN char *xft_driver::AutodetectFont(const char *family, udat fontwid
 
   if (fontset) {
     log(INFO) << "      found monospace fonts: ";
-    for (int i = 0; i < fontset->nfont; i++) {
+    for (int i = 0; i < fontset->nfont; ++i) {
       XftFont *fontp;
       FcPattern *fc_pattern;
       FcChar8 *fc_file, *fc_family;
@@ -364,7 +381,7 @@ TW_ATTR_HIDDEN void xft_driver::DrawSome(dat x, dat y, ldat len) {
 
   for (; len; x++, V++, oV++, len--) {
     const tcolor col = TCOLOR(*V);
-    if (rune_n && (col != this->xcol || (ValidOldVideo && *V == *oV) || rune_n >= TW_SMALLBUFF)) {
+    if (rune_n && (col != this->xcol || (ValidOldVideo && *V == *oV))) {
       DrawCells(x - rune_n, y, this->xcol, V - rune_n, rune_n);
       rune_n = 0;
     }
@@ -380,36 +397,64 @@ TW_ATTR_HIDDEN void xft_driver::DrawSome(dat x, dat y, ldat len) {
   }
 }
 
-#ifdef HW_XFT_DEBUG
-
-static void DumpUint32(FcChar32 bits) {
-  for (unsigned i = 0; i < 8; ++i) {
-    printf("%X", (unsigned)(bits & 0xF));
-    bits >>= 4;
+TW_ATTR_HIDDEN XftFont *xft_driver::FontForRune(trune r) const {
+  if (xtfontmap) {
+    const byte *res = xtfontmap->find(r);
+    if (res) {
+      const byte font_index = *res;
+      if (font_index < N_OF(xtfonts)) {
+        XftFont *font = xtfonts[font_index];
+        if (font) {
+          return font;
+        }
+      }
+    }
   }
-  putchar(' ');
+  return xtfonts[0];
 }
 
-TW_ATTR_HIDDEN void xft_driver::DumpFontCharacters() const {
-  FcCharSet *charset;
-  if (!this->xsfonts[0] || !(charset = this->xsfonts[0]->charset)) {
-    return;
+TW_ATTR_HIDDEN bool xft_driver::InitFontMap() {
+  xtfontmap = mem::alloc<TxFontMap>();
+  if (xtfontmap) {
+    new (xtfontmap) TxFontMap(); // placement new
+    return true;
   }
+  return false;
+}
+
+TW_ATTR_HIDDEN void xft_driver::UpdateFontMap(unsigned font_index) {
+  XftFont *font = this->xtfonts[font_index];
+  const FcCharSet *charset;
+  if (font && (charset = font->charset)) {
+    UpdateFontMap(font_index, charset);
+  }
+}
+
+TW_ATTR_HIDDEN void xft_driver::UpdateFontMap(unsigned font_index, const FcCharSet *charset) {
   FcChar32 map[FC_CHARSET_MAP_SIZE];
   FcChar32 next;
   FcChar32 page = FcCharSetFirstPage(charset, map, &next);
-  unsigned count = 0;
   while (page != FC_CHARSET_DONE) {
     printf("      U+%06X ", (unsigned)page);
-    for (unsigned i = 0; i < FC_CHARSET_MAP_SIZE; i++) {
+    for (unsigned i = 0; i < FC_CHARSET_MAP_SIZE; ++i) {
       FcChar32 bits = map[i];
-      count += __builtin_popcount(bits);
-      DumpUint32(bits);
+      for (unsigned j = 0; bits && j < 32; ++j) {
+        if (bits & 1) {
+          const trune r = page + i * 32 + j;
+          xtfontmap->try_emplace(r, font_index);
+        }
+        bits >>= 1;
+      }
     }
-    putchar('\n');
     page = FcCharSetNextPage(charset, map, &next);
   }
-  printf("    character count = %u\n", count);
-  fflush(stdout);
 }
-#endif // HW_XFT_DEBUG
+
+TW_ATTR_HIDDEN void xft_driver::QuitFontMap() {
+  if (!xtfontmap) {
+    return;
+  }
+  xtfontmap->~TxFontMap();
+  mem::free(xtfontmap);
+  xtfontmap = NULL;
+}

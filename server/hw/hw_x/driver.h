@@ -2,6 +2,10 @@
 
 #include "stl/view.h"
 
+#if HW_X_DRIVER == HW_XFT
+#include "stl/hashmap.h"
+#endif
+
 #undef HW_XFT_DEBUG
 
 class XSYM(color_info) {
@@ -114,8 +118,12 @@ private:
   static ldat CalcFontScore(udat fontwidth, udat fontheight, int weight, XftFont *fontp,
                             const char *fontname);
   static void CopyColor(trgb rgb, unsigned long pixel, XftColor *dst);
-  void DrawCells(dat x, dat y, tcolor col, const tcell *cells, int len);
-  void DumpFontCharacters() const;
+  void DrawCells(dat x, dat y, tcolor col, const tcell *cells, udat len);
+  XftFont *FontForRune(trune r) const;
+  bool InitFontMap();
+  void UpdateFontMap(unsigned font_index);
+  void UpdateFontMap(unsigned font_index, const FcCharSet *charset);
+  void QuitFontMap();
 #elif HW_X_DRIVER == HW_X11
   void DrawString16(dat x, dat y, tcolor col, const XChar2b *str, int len);
 #endif
@@ -190,11 +198,16 @@ private:
 #if HW_X_DRIVER == HW_X11
   XFontStruct *xsfont;
 #elif HW_X_DRIVER == HW_XFT
-  XftFont *xsfonts[256];
+
+  typedef Hashmap<trune, byte> TxFontMap;
+
   XftDraw *xtdraw;
   XftColor *xtfg; // current Xft foreground color
   XftColor *xtbg; // current Xft background color
   XftColor foreground_buf, background_buf;
+  TxFontMap *xtfontmap; // map rune -> font index for drawing it
+  unsigned xtfont_n;
+  XftFont *xtfonts[256];
   XftColor *xtpalette[tpalette_n];
 #endif
   trgb xrgb_fg;

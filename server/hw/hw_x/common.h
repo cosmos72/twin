@@ -39,7 +39,7 @@ TW_ATTR_HIDDEN bool XDRIVER::LoadFont(const char *fontname, udat fontwidth, udat
   if (!fontname) {
     fontname = "Mono";
   }
-  XftFont *font = this->xsfonts[0] =
+  XftFont *font = this->xtfonts[0] =
       XftFontOpenName(this->xdisplay, DefaultScreen(this->xdisplay), fontname);
 #endif
 
@@ -47,7 +47,8 @@ TW_ATTR_HIDDEN bool XDRIVER::LoadFont(const char *fontname, udat fontwidth, udat
 #if HW_X_DRIVER == HW_X11
     this->xwfont = font->min_bounds.width;
 #elif HW_X_DRIVER == HW_XFT
-    this->xwfont = this->xsfonts[0]->max_advance_width;
+    this->xtfont_n = 1;
+    this->xwfont = this->xtfonts[0]->max_advance_width;
 #endif
     this->xwidth = this->xwfont * (unsigned)(hw->X = GetDisplayWidth());
     this->xhfont = (this->xupfont = font->ascent) + font->descent;
@@ -55,9 +56,6 @@ TW_ATTR_HIDDEN bool XDRIVER::LoadFont(const char *fontname, udat fontwidth, udat
 
     log(INFO) << "      selected " << this->xwfont << "x" << this->xhfont << " font `"
               << Chars::from_c(fontname) << "'\n";
-#if HW_X_DRIVER == HW_XFT && defined(HW_XFT_DEBUG)
-    this->DumpFontCharacters();
-#endif
   }
   FreeMem(alloc_fontname); /* allocated by FcNameUnparse() or by CloneStr() */
   return font != NULL;
@@ -101,7 +99,7 @@ TW_ATTR_HIDDEN bool XDRIVER::InitHW() {
   char *s, *display = NULL, *display0 = NULL, *fontname = NULL, *fontname0 = NULL, *charset = NULL,
            *charset0 = NULL, title[X_TITLE_MAXLEN];
   unsigned long creategc_mask = GCForeground | GCBackground | GCGraphicsExposures;
-  int i, nskip = 0;
+  int nskip = 0;
   udat fontwidth = 10, fontheight = 20;
   bool drag = false, noinput = false, palette = false;
 
@@ -230,6 +228,7 @@ TW_ATTR_HIDDEN bool XDRIVER::InitHW() {
 
       if (!this->xtruecolor) {
         XColor color;
+        unsigned i;
         for (i = 0; i < tpalette_n; i++) {
           color.red = 257 * (udat)TRED(Palette[i]);
           color.green = 257 * (udat)TGREEN(Palette[i]);
@@ -294,6 +293,12 @@ TW_ATTR_HIDDEN bool XDRIVER::InitHW() {
           this->xtfg = this->xtbg = this->xtpalette[0];
         }
         this->xtdraw = XftDrawCreate(this->xdisplay, this->xwindow, visual, colormap);
+
+        if (InitFontMap()) {
+          for (unsigned i = 0; i < xtfont_n; ++i) {
+            UpdateFontMap(i);
+          }
+        }
 #endif
 
 #ifdef TW_FEATURE_X11_XIM_XIC
@@ -352,13 +357,14 @@ TW_ATTR_HIDDEN bool XDRIVER::InitHW() {
         XFree(hints);
         hints = NULL;
 
+        int fd;
         hw->mouse_slot = NOSLOT;
-        hw->keyboard_slot = RegisterRemote(i = XConnectionNumber(this->xdisplay), (Tobj)hw,
+        hw->keyboard_slot = RegisterRemote(fd = XConnectionNumber(this->xdisplay), (Tobj)hw,
                                            (void (*)(int, Tobj))&XDRIVER::KeyboardEvent);
         if (hw->keyboard_slot == NOSLOT) {
           break;
         }
-        fcntl(i, F_SETFD, FD_CLOEXEC);
+        fcntl(fd, F_SETFD, FD_CLOEXEC);
 
         hw->fnFlushVideo = &XDRIVER::FlushVideo;
         hw->fnFlushHW = &XDRIVER::FlushHW;
@@ -481,11 +487,12 @@ TW_ATTR_HIDDEN void XDRIVER::QuitHW() {
   int screen = 0;
 
   if (this->xdisplay) {
-    for (size_t i = 0; i < N_OF(this->xsfonts); i--) {
-      if (this->xsfonts[i]) {
-        XftFontClose(this->xdisplay, this->xsfonts[i]);
-        this->xsfonts[i] = NULL;
+    for (unsigned i = 0; i < this->xtfont_n; i++) {
+      if (this->xtfonts[i] == NULL) {
+        break;
       }
+      XftFontClose(this->xdisplay, this->xtfonts[i]);
+      this->xtfonts[i] = NULL;
     }
     screen = DefaultScreen(this->xdisplay);
     colormap = DefaultColormap(this->xdisplay, screen);
@@ -495,7 +502,7 @@ TW_ATTR_HIDDEN void XDRIVER::QuitHW() {
     XftDrawDestroy(this->xtdraw);
     this->xtdraw = NULL;
   }
-  for (int i = 0; i < tpalette_n; i++) {
+  for (unsigned i = 0; i < tpalette_n; i++) {
     if (this->xtpalette[i] == NULL) {
       break;
     }
@@ -505,6 +512,7 @@ TW_ATTR_HIDDEN void XDRIVER::QuitHW() {
     FreeMem(this->xtpalette[i]);
     this->xtpalette[i] = NULL;
   }
+  QuitFontMap();
 #endif
 
   if (this->xdisplay) {

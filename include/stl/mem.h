@@ -16,7 +16,7 @@
 namespace mem {
 
 /* allocate and return UNINITIALIZED memory */
-template <class T> inline T *alloc(size_t n) NOTHROW {
+template <class T> inline T *alloc(size_t n = 1) NOTHROW {
   return reinterpret_cast<T *>(AllocMem(n * sizeof(T)));
 }
 /* reallocate and return UNINITIALIZED memory */
@@ -29,7 +29,7 @@ template <class T> inline void free(T *addr) NOTHROW {
 }
 
 /* allocate and return zero-initialized memory */
-template <class T> inline T *alloc0(size_t n) NOTHROW {
+template <class T> inline T *alloc0(size_t n = 1) NOTHROW {
   return reinterpret_cast<T *>(AllocMem0(n * sizeof(T)));
 }
 
