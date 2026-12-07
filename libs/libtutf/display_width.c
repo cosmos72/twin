@@ -11,11 +11,6 @@
 
 #include <Tw/datatypes.h>
 
-typedef struct {
-  trune rune1, rune2, rune3;
-  byte width1, width2, width3;
-} width_hashentry;
-
 #include "display_width.h"
 
 static unsigned width_from_hashtable(trune r) {

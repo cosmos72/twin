@@ -7,7 +7,8 @@
 #include "stl/power2.h"
 #include "stl/mem.h"
 
-#include <new> // new (addr) T
+#include <utility> // std::pair<T1,T2>
+#include <new>     // new (addr) T
 
 // dynamically resizeable hashmap KEY -> VALUE, with two constraints:
 // 1. Hash<KEY> must be a valid hashing function
@@ -20,6 +21,7 @@ public:
   typedef KEY key_type;
   typedef VALUE mapped_type;
   typedef size_t size_type;
+  typedef std::pair<VALUE *, bool> insert_result_type;
 
   explicit Hashmap(size_type bucket_count = REP) NOTHROW //
       : chunks_(ceil_power2(bucket_count / REP)),
@@ -76,18 +78,18 @@ public:
   }
 
   void max_load_factor(float load_factor) NOTHROW {
-    if (load_factor > 0.0f) {
+    if (load_factor > 0.0f and load_factor < 1.0f) {
       max_load_factor_ = load_factor;
     }
   }
 
   VALUE *find(const KEY &key) NOTHROW {
     const size_type bucket_n = bucket_count();
-    const size_type index = bucket_index(key, bucket_n);
+    size_type index = first_index(key, bucket_n);
     for (size_type retry = 0; retry < retry_; retry++) {
-      const size_type pos = position(index, retry, bucket_n);
-      Chunk &chunk = chunks_[pos / REP];
-      unsigned offset = pos & (REP - 1);
+      index = next_index(index, retry, bucket_n);
+      Chunk &chunk = chunks_[index / REP];
+      unsigned offset = index & (REP - 1);
       switch (chunk.flag_[offset]) {
       case EMPTY:
         return NULL;
@@ -112,31 +114,29 @@ public:
     return find(key) != NULL;
   }
 
-  /// @return pointer to inserted value if inserted, otherwise NULL
-  VALUE *try_emplace(const KEY &key, const VALUE &value) NOTHROW {
+  /// @return if key was not present, pointer to inserted value and true,
+  /// if key was already present. pointer to its corresponding value and false.
+  insert_result_type try_emplace(const KEY &key, const VALUE &value) NOTHROW {
     maybe_rehash();
-  again:
+
     size_type retry = 0;
-    VALUE *ret = insert_no_rehash(chunks_, key, value, retry);
-    if (!ret && rehash() > 0) {
-      goto again;
-    }
-    if (retry_ < retry) {
-      retry_ = retry;
-    }
-    if (ret) {
+    insert_result_type ret = insert_no_rehash(chunks_, key, value, retry);
+    if (ret.second) {
       ++size_;
+      if (retry_ < retry) {
+        retry_ = retry;
+      }
     }
     return ret;
   }
 
   bool erase(const KEY &key) NOTHROW {
     const size_type bucket_n = bucket_count();
-    const size_type index = bucket_index(key, bucket_n);
+    size_type index = first_index(key, bucket_n);
     for (size_type retry = 0; retry < retry_; retry++) {
-      const size_type pos = position(index, retry, bucket_n);
-      Chunk &chunk = chunks_[pos / REP];
-      const unsigned offset = pos & (REP - 1);
+      index = next_index(index, retry, bucket_n);
+      Chunk &chunk = chunks_[index / REP];
+      const unsigned offset = index & (REP - 1);
       switch (chunk.flag_[offset]) {
       case EMPTY:
         return false; // key not found
@@ -162,7 +162,12 @@ public:
   }
 
 private:
-  static size_type position(size_type index, size_type retry, size_type bucket_n) NOTHROW {
+  static size_type first_index(const KEY &key, size_type count) NOTHROW {
+    Hash<KEY> hasher;
+    return hasher(key) & (count - 1);
+  }
+
+  static size_type next_index(size_type index, size_type retry, size_type bucket_n) NOTHROW {
     return (index + retry) & (bucket_n - 1);
   }
 
@@ -194,28 +199,23 @@ private:
       }
     }
 
-    VALUE *create_node(unsigned i, const KEY &key, const VALUE &value) {
+    insert_result_type create_node(unsigned i, const KEY &key, const VALUE &value) NOTHROW {
       // if (i < REP && flag_[i] != PRESENT)
       new (&key_[i]) KEY(key);       // placement new
       new (&value_[i]) VALUE(value); // placement new
       flag_[i] = PRESENT;
-      return &value_[i];
+      return std::make_pair(&value_[i], true);
     }
   };
 
-  static size_type bucket_index(const KEY &key, size_type count) NOTHROW {
-    Hash<KEY> hasher;
-    return hasher(key) & (count - 1);
-  }
-
-  static void delete_chunks(Array<Chunk> &chunks) {
+  static void delete_chunks(Array<Chunk> &chunks) NOTHROW {
     for (size_type i = 0; i < chunks.size(); ++i) {
       chunks[i].delete_nodes();
     }
   }
 
   /// @return > 0 if rehashed, 0 if no rehash was needed, < 0 on error
-  int maybe_rehash() {
+  int maybe_rehash() NOTHROW {
     if (float(size_ + 1) > float(bucket_count()) * max_load_factor_) {
       return rehash();
     }
@@ -223,7 +223,7 @@ private:
   }
 
   /// @return > 0 if rehashed, < 0 on error
-  int rehash() {
+  int rehash() NOTHROW {
     const size_type bucket_n = bucket_count() << 1;
     if (bucket_n == 0) {
       fail_ = true; // overflow: bucket count is already largest power of 2
@@ -239,10 +239,7 @@ private:
     for (size_type i = 0; i < chunks_.size(); ++i) {
       Chunk &chunk = chunks_[i];
       for (size_type j = 0; j < REP; ++j) {
-        if (!insert_no_rehash(chunks, chunk.key_[j], chunk.value_[j], retry)) {
-          fail_ = true;
-          return -1; // too many collisions
-        }
+        (void)insert_no_rehash(chunks, chunk.key_[j], chunk.value_[j], retry);
       }
     }
     retry_ = retry;
@@ -250,15 +247,25 @@ private:
     return 1;
   }
 
-  static VALUE *insert_no_rehash(Array<Chunk> &chunks, const KEY &key, const VALUE &value,
-                                 size_type &retry_out) {
+  /// @return if key was not present, pointer to inserted value and true,
+  /// if key was already present. pointer to its corresponding value and false.
+  ///
+  /// if key was NOT present, always succeeds under the preconditions:
+  /// 1. size() is a power of 2
+  /// 2. size() < bucket_count()
+  /// because triangular numbers generated by next_index() visit all buckets in 0 ... size()-1
+  static insert_result_type insert_no_rehash(Array<Chunk> &chunks, const KEY &key,
+                                             const VALUE &value, size_type &retry_out) NOTHROW {
     const size_type bucket_n = chunks.size() * REP;
-    const size_type index = bucket_index(key, bucket_n);
+    size_type index = first_index(key, bucket_n);
     for (size_type retry = 0; retry < bucket_n; retry++) {
-      const size_type pos = position(index, retry, bucket_n);
-      Chunk &chunk = chunks[pos / REP];
-      unsigned offset = pos & (REP - 1);
+      index = next_index(index, retry, bucket_n);
+      Chunk &chunk = chunks[index / REP];
+      unsigned offset = index & (REP - 1);
       if (chunk.flag_[offset] == PRESENT) {
+        if (chunk.key_[offset] == key) {
+          return std::make_pair(&chunk.value_[offset], false);
+        }
         continue;
       }
       if (retry_out <= retry) {
@@ -266,7 +273,8 @@ private:
       }
       return chunk.create_node(offset, key, value);
     }
-    return NULL;
+    assert(false); // never reached, see docstring for reason
+    return std::make_pair((VALUE *)0, false);
   }
 
 private:

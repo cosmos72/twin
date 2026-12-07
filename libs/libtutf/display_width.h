@@ -17,6 +17,11 @@
 
 #define width_prime 2326
 
+typedef struct {
+  trune rune1, rune2, rune3;
+  byte width1, width2, width3;
+} width_hashentry;
+
 static const width_hashentry width_table[] = {
   {0x1F3BA, 0xFE68, 0, 2, 2, 0},
   {0x1F3BB, 0xFE69, 0, 2, 2, 0},

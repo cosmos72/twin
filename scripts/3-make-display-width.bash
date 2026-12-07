@@ -115,6 +115,11 @@ $SCHEME /dev/stdin << EOF
 
 (printf "#define width_prime ~s\n\n" p)
 
+(display "typedef struct {
+  trune rune1, rune2, rune3;
+  byte width1, width2, width3;
+} width_hashentry;\n\n")
+
 ;; store wide codepoints into v
 (let ((len (bytevector-length w)))
   (do ((i 127 (fx1+ i))) ;; skip codepoints 0 ... 126, they are hardcoded
