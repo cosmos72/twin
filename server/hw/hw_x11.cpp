@@ -40,12 +40,26 @@
 #include "hw_x/driver.h"
 #include "hw_x/keyboard.h"
 
-#define XDRAW(col, rune_count, buf, buflen)                                                        \
-  do {                                                                                             \
-    SetColors(col);                                                                                \
-    XDrawImageString16(this->xdisplay, this->xwindow, this->xgc, startx, starty + this->xupfont,   \
-                       buf, buflen);                                                               \
-  } while (0)
+static inline XChar2b RuneToXChar2b(trune r) {
+  XChar2b c = {(unsigned char)(r >> 8), (unsigned char)(r & 0xFF)};
+  return c;
+}
+
+TW_ATTR_HIDDEN void x11_driver::DrawCell(dat x, dat y, tcolor col, tcell cell) {
+  const trune r = this->xUTF_32_to_charset(TRUNE(cell));
+  const XChar2b buf = RuneToXChar2b(r);
+  DrawString16(x, y, col, &buf, 1);
+}
+
+TW_ATTR_HIDDEN void x11_driver::DrawString16(dat x, dat y, tcolor col, const XChar2b *str,
+                                             int len) {
+  const int startx = (x - this->xhw_startx) * this->xwfont;
+  const int starty = (y - this->xhw_starty) * this->xhfont;
+
+  SetColors(col);
+  XDrawImageString16(this->xdisplay, this->xwindow, this->xgc, startx, starty + this->xupfont, str,
+                     len);
+}
 
 #include "hw_x/util.h"
 #include "hw_x/common.h"
@@ -259,4 +273,49 @@ TW_ATTR_HIDDEN Tutf_function x11_driver::UTF_32_to_charset_function(const char *
   }
 
   return Tutf_UTF_32_to_charset_function(i);
+}
+
+TW_ATTR_HIDDEN void x11_driver::DrawSome(dat x, dat y, ldat len) {
+  if (len <= 0) {
+    return;
+  }
+  if (this->xhw_view) {
+    if (x >= this->xhw_endx || x + len < this->xhw_startx || y < this->xhw_starty ||
+        y >= this->xhw_endy) {
+      return;
+    }
+    if (x + len >= this->xhw_endx)
+      len = this->xhw_endx - x;
+
+    if (x < this->xhw_startx) {
+      len -= this->xhw_startx - x;
+      x = this->xhw_startx;
+    }
+  }
+
+  const tcell *V = Video + x + y * (ldat)DisplayWidth;
+  const tcell *oV = OldVideo + x + y * (ldat)DisplayWidth;
+  udat cell_n = 0;
+  udat buf_n = 0;
+  XChar2b buf[TW_SMALLBUFF];
+
+  for (; len; x++, V++, oV++, len--) {
+    const tcolor col = TCOLOR(*V);
+    if (buf_n && (col != this->xcol || (ValidOldVideo && *V == *oV) || buf_n >= TW_SMALLBUFF)) {
+      DrawString16(x - cell_n, y, this->xcol, buf, buf_n);
+      cell_n = 0;
+      buf_n = 0;
+    }
+    if (!ValidOldVideo || *V != *oV) {
+      if (!buf_n) {
+        this->xcol = col;
+      }
+      const trune r = this->xUTF_32_to_charset(TRUNE(*V));
+      buf[buf_n++] = RuneToXChar2b(r);
+      cell_n++;
+    }
+  }
+  if (buf_n) {
+    DrawString16(x - cell_n, y, this->xcol, buf, buf_n);
+  }
 }

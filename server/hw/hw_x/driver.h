@@ -113,12 +113,13 @@ private:
 #if HW_X_DRIVER == HW_XFT
   static ldat CalcFontScore(udat fontwidth, udat fontheight, int weight, XftFont *fontp,
                             const char *fontname);
-  void DrawStringUtf8(int x, int y, int rune_count, const char *string, int string_length);
   static void CopyColor(trgb rgb, unsigned long pixel, XftColor *dst);
-#ifdef HW_XFT_DEBUG
+  void DrawCells(dat x, dat y, tcolor col, const tcell *cells, int len);
   void DumpFontCharacters() const;
+#elif HW_X_DRIVER == HW_X11
+  void DrawString16(dat x, dat y, tcolor col, const XChar2b *str, int len);
 #endif
-#endif
+  void DrawCell(dat x, dat y, tcolor col, tcell cell);
   void DrawSome(dat x, dat y, ldat len);
   Tutf_function UTF_32_to_charset_function(const char *charset);
   static void utf8_to_wchar(Chars src, Vector<wchar_t> &dst);
@@ -189,7 +190,7 @@ private:
 #if HW_X_DRIVER == HW_X11
   XFontStruct *xsfont;
 #elif HW_X_DRIVER == HW_XFT
-  XftFont *xsfont;
+  XftFont *xsfonts[256];
   XftDraw *xtdraw;
   XftColor *xtfg; // current Xft foreground color
   XftColor *xtbg; // current Xft background color

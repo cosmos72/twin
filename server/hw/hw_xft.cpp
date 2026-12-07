@@ -44,30 +44,45 @@
 #include "hw_x/driver.h"
 #include "hw_x/keyboard.h"
 
-#define XDRAW(col, rune_count, buf, buflen)                                                        \
-  do {                                                                                             \
-    SetColors(col);                                                                                \
-    DrawStringUtf8(startx, starty + this->xupfont, rune_count, buf, buflen);                       \
-  } while (0)
+TW_ATTR_HIDDEN void xft_driver::DrawCell(dat x, dat y, tcolor col, tcell cell) {
+  DrawCells(x, y, col, &cell, 1);
+}
+
+TW_ATTR_HIDDEN void xft_driver::DrawCells(dat x, dat y, tcolor col, const tcell *cells, int len) {
+  SetColors(col);
+  /*
+   * XftDrawStringUtf8 doesn't erase the existing character before it draws a new one,
+   * and when it draws the new character, it only draws the strokes, so you see some of the
+   * previous character "underneath" the new one. Solution: first draw a rectangle using
+   * background color, then draw the text on top of it using foreground color.
+   */
+  const int startx = (x - this->xhw_startx) * this->xwfont;
+  const int starty = (y - this->xhw_starty) * this->xhfont;
+  XftFont *font = this->xsfonts[0];
+  XftDrawRect(this->xtdraw, this->xtbg, startx, starty, len * font->max_advance_width,
+              font->ascent + font->descent);
+
+  int buf_n = 0;
+  FcChar8 buf[TW_SMALLBUFF * 4]; /* enough space for 4-byte UTF-8 */
+
+  for (int i = 0; i < len; ++i) {
+    trune r = TRUNE(cells[i]);
+    if (trune_is_wide(r)) {
+      if (trune_is_wide_right(r)) {
+        continue;
+      }
+      r = trune_wide_to_utf32(r);
+    }
+    const Utf8 u(r);
+    const size_t u_len = u.size();
+    memcpy(buf + buf_n, u.data(), u_len);
+    buf_n += u_len;
+  }
+  XftDrawStringUtf8(this->xtdraw, this->xtfg, font, startx, starty + font->ascent, buf, buf_n);
+}
 
 #include "hw_x/util.h"
 #include "hw_x/common.h"
-
-TW_ATTR_HIDDEN void xft_driver::DrawStringUtf8(int x, int y, int rune_count, const char *string,
-                                               int string_length) {
-  /*
-   * XftDrawStringUtf8 doesn't erase the existing character before it draws a new one,
-   * and when it draws the new character, it only draws the strokes, so you see some of the previous
-   * character "underneath" the new one.
-   * Solution: first draw a rectangle using background color, then draw the text on top of it
-   * using foreground color.
-   */
-  XftDrawRect(this->xtdraw, this->xtbg, x, y - this->xsfont->ascent,
-              rune_count * this->xsfont->max_advance_width,
-              this->xsfont->ascent + this->xsfont->descent);
-  XftDrawStringUtf8(this->xtdraw, this->xtfg, this->xsfont, x, y, (const FcChar8 *)string,
-                    string_length);
-}
 
 TW_ATTR_HIDDEN void xft_driver::CopyColor(trgb rgb, unsigned long pixel, XftColor *dst) {
   dst->pixel = pixel;
@@ -326,6 +341,45 @@ TW_ATTR_HIDDEN Tutf_function xft_driver::UTF_32_to_charset_function(const char *
   return UTF_32_identity;
 }
 
+TW_ATTR_HIDDEN void xft_driver::DrawSome(dat x, dat y, ldat len) {
+  if (len <= 0) {
+    return;
+  }
+  if (this->xhw_view) {
+    if (x >= this->xhw_endx || x + len < this->xhw_startx || y < this->xhw_starty ||
+        y >= this->xhw_endy) {
+      return;
+    }
+    if (x + len >= this->xhw_endx)
+      len = this->xhw_endx - x;
+
+    if (x < this->xhw_startx) {
+      len -= this->xhw_startx - x;
+      x = this->xhw_startx;
+    }
+  }
+  const tcell *V = Video + x + y * (ldat)DisplayWidth;
+  const tcell *oV = OldVideo + x + y * (ldat)DisplayWidth;
+  udat rune_n = 0;
+
+  for (; len; x++, V++, oV++, len--) {
+    const tcolor col = TCOLOR(*V);
+    if (rune_n && (col != this->xcol || (ValidOldVideo && *V == *oV) || rune_n >= TW_SMALLBUFF)) {
+      DrawCells(x - rune_n, y, this->xcol, V - rune_n, rune_n);
+      rune_n = 0;
+    }
+    if (!ValidOldVideo || *V != *oV) {
+      if (!rune_n) {
+        this->xcol = col;
+      }
+      rune_n++;
+    }
+  }
+  if (rune_n) {
+    DrawCells(x - rune_n, y, this->xcol, V - rune_n, rune_n);
+  }
+}
+
 #ifdef HW_XFT_DEBUG
 
 static void DumpUint32(FcChar32 bits) {
@@ -338,7 +392,7 @@ static void DumpUint32(FcChar32 bits) {
 
 TW_ATTR_HIDDEN void xft_driver::DumpFontCharacters() const {
   FcCharSet *charset;
-  if (!this->xsfont || !(charset = this->xsfont->charset)) {
+  if (!this->xsfonts[0] || !(charset = this->xsfonts[0]->charset)) {
     return;
   }
   FcChar32 map[FC_CHARSET_MAP_SIZE];

@@ -11,71 +11,6 @@ TW_ATTR_HIDDEN unsigned long XDRIVER::ColorToPixel(trgb rgb) {
   return this->xpalette[TrueColorToPalette256(rgb)];
 }
 
-TW_ATTR_HIDDEN void XDRIVER::DrawSome(dat x, dat y, ldat len) {
-  tcell *V, *oV;
-  tcolor col;
-  int startx, starty;
-  udat rune_count = 0;
-  udat buflen = 0;
-#if HW_X_DRIVER == HW_X11
-  XChar2b buf[TW_SMALLBUFF];
-#else
-  char buf[TW_SMALLBUFF + 4]; /* enough space for a final 4-byte UTF-8 */
-#endif
-
-  if (len <= 0) {
-    return;
-  }
-  if (this->xhw_view) {
-    if (x >= this->xhw_endx || x + len < this->xhw_startx || y < this->xhw_starty ||
-        y >= this->xhw_endy) {
-      return;
-    }
-    if (x + len >= this->xhw_endx)
-      len = this->xhw_endx - x;
-
-    if (x < this->xhw_startx) {
-      len -= this->xhw_startx - x;
-      x = this->xhw_startx;
-    }
-  }
-
-  startx = (x - this->xhw_startx) * (ldat)this->xwfont;
-  starty = (y - this->xhw_starty) * (ldat)this->xhfont;
-
-  V = Video + x + y * (ldat)DisplayWidth;
-  oV = OldVideo + x + y * (ldat)DisplayWidth;
-
-  for (; len; x++, V++, oV++, len--) {
-    col = TCOLOR(*V);
-    if (buflen && (col != this->xcol || (ValidOldVideo && *V == *oV) || buflen >= TW_SMALLBUFF)) {
-      XDRAW(this->xcol, rune_count, buf, buflen);
-      rune_count = 0;
-      buflen = 0;
-    }
-    if (!ValidOldVideo || *V != *oV) {
-      if (!buflen) {
-        startx = (x - this->xhw_startx) * (ldat)this->xwfont;
-        this->xcol = col;
-      }
-      const trune r = this->xUTF_32_to_charset(TRUNE(*V));
-#if HW_X_DRIVER == HW_X11
-      buf[buflen++] = RuneToXChar2b(r);
-#else
-      const Utf8 u(r);
-      const size_t u_len = u.size();
-      memcpy(buf + buflen, u.data(), u_len);
-      buflen += u_len;
-#endif
-      rune_count++;
-    }
-  }
-  if (buflen) {
-    XDRAW(this->xcol, rune_count, buf, buflen);
-  }
-  (void)rune_count;
-}
-
 enum { MAX_FONT_SCORE = 100 };
 
 TW_ATTR_HIDDEN ldat XDRIVER::FontScoreOf(udat fontwidth, udat fontheight, ldat width, ldat height) {
@@ -93,32 +28,29 @@ TW_ATTR_HIDDEN ldat XDRIVER::FontScoreOf(udat fontwidth, udat fontheight, ldat w
 }
 
 TW_ATTR_HIDDEN bool XDRIVER::LoadFont(const char *fontname, udat fontwidth, udat fontheight) {
-  char *alloc_fontname = NULL;
-  bool loaded = false;
-
-  fontname = alloc_fontname = AutodetectFont(fontname, fontwidth, fontheight);
+  char *alloc_fontname = AutodetectFont(fontname, fontwidth, fontheight);
+  fontname = alloc_fontname;
 #if HW_X_DRIVER == HW_X11
   if (!fontname) {
     fontname = "fixed";
   }
-  this->xsfont = XLoadQueryFont(this->xdisplay, fontname);
+  XFontStruct *font = this->xsfont = XLoadQueryFont(this->xdisplay, fontname);
 #elif HW_X_DRIVER == HW_XFT
   if (!fontname) {
     fontname = "Mono";
   }
-  this->xsfont = XftFontOpenName(this->xdisplay, DefaultScreen(this->xdisplay), fontname);
+  XftFont *font = this->xsfonts[0] =
+      XftFontOpenName(this->xdisplay, DefaultScreen(this->xdisplay), fontname);
 #endif
 
-  if (this->xsfont) {
-    loaded = true;
-
+  if (font) {
 #if HW_X_DRIVER == HW_X11
-    this->xwfont = this->xsfont->min_bounds.width;
+    this->xwfont = font->min_bounds.width;
 #elif HW_X_DRIVER == HW_XFT
-    this->xwfont = this->xsfont->max_advance_width;
+    this->xwfont = this->xsfonts[0]->max_advance_width;
 #endif
     this->xwidth = this->xwfont * (unsigned)(hw->X = GetDisplayWidth());
-    this->xhfont = (this->xupfont = this->xsfont->ascent) + this->xsfont->descent;
+    this->xhfont = (this->xupfont = font->ascent) + font->descent;
     this->xheight = this->xhfont * (unsigned)(hw->Y = GetDisplayHeight());
 
     log(INFO) << "      selected " << this->xwfont << "x" << this->xhfont << " font `"
@@ -128,7 +60,7 @@ TW_ATTR_HIDDEN bool XDRIVER::LoadFont(const char *fontname, udat fontwidth, udat
 #endif
   }
   FreeMem(alloc_fontname); /* allocated by FcNameUnparse() or by CloneStr() */
-  return loaded;
+  return font != NULL;
 }
 
 TW_ATTR_HIDDEN int XDRIVER::check_hw_name(char *hw_name) {
@@ -549,9 +481,11 @@ TW_ATTR_HIDDEN void XDRIVER::QuitHW() {
   int screen = 0;
 
   if (this->xdisplay) {
-    if (this->xsfont) {
-      XftFontClose(this->xdisplay, this->xsfont);
-      this->xsfont = NULL;
+    for (size_t i = 0; i < N_OF(this->xsfonts); i--) {
+      if (this->xsfonts[i]) {
+        XftFontClose(this->xdisplay, this->xsfonts[i]);
+        this->xsfonts[i] = NULL;
+      }
     }
     screen = DefaultScreen(this->xdisplay);
     colormap = DefaultColormap(this->xdisplay, screen);

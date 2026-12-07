@@ -4,13 +4,6 @@
 
 #define X_TITLE_MAXLEN 80
 
-#if HW_X_DRIVER == HW_X11
-static inline XChar2b RuneToXChar2b(trune r) {
-  XChar2b c = {(unsigned char)(r >> 8), (unsigned char)(r & 0xFF)};
-  return c;
-}
-#endif
-
 TW_ATTR_HIDDEN void XDRIVER::FillWindowTitle(char *title, int maxlen) {
   int left = maxlen;
   int chunk = 0;
@@ -47,21 +40,10 @@ TW_ATTR_HIDDEN void XDRIVER::FillWindowTitle(char *title, int maxlen) {
 }
 
 TW_ATTR_HIDDEN void XDRIVER::HideCursor(dat x, dat y) {
-  const int startx = (x - this->xhw_startx) * this->xwfont;
-  const int starty = (y - this->xhw_starty) * this->xhfont; /* needed by XDRAW */
-
   const tcell cell = (x >= 0 && x < DisplayWidth && y >= 0 && y < DisplayHeight)
                          ? Video[x + y * (ldat)DisplayWidth]
                          : TCELL(TCOL(tWHITE, tblack), ' ');
-  const tcolor col = TCOLOR(cell);
-  const trune r = this->xUTF_32_to_charset(TRUNE(cell));
-#if HW_X_DRIVER == HW_X11
-  const XChar2b buf = RuneToXChar2b(r);
-  XDRAW(col, 1, &buf, 1);
-#else
-  const Utf8 buf(r);
-  XDRAW(col, 1, buf.data(), buf.size());
-#endif
+  DrawCell(x, y, TCOLOR(cell), cell);
 }
 
 TW_ATTR_HIDDEN void XDRIVER::ShowCursor(uldat type, dat x, dat y) {
@@ -69,8 +51,6 @@ TW_ATTR_HIDDEN void XDRIVER::ShowCursor(uldat type, dat x, dat y) {
                          ? Video[x + y * (ldat)DisplayWidth]
                          : TCELL(TCOL(tWHITE, tblack), ' ');
   const tcolor color = TCOLOR(cell);
-  const ldat startx = (x - this->xhw_startx) * this->xwfont;
-  const ldat starty = (y - this->xhw_starty) * this->xhfont;
 
   if (type & 0x10) {
     /* soft cursor */
@@ -82,15 +62,8 @@ TW_ATTR_HIDDEN void XDRIVER::ShowCursor(uldat type, dat x, dat y) {
     if (newbg == color.fg) {
       newbg ^= thigh;
     }
-    tcolor newcol = TCOL(newfg, newbg);
-    const trune r = this->xUTF_32_to_charset(TRUNE(cell));
-#if HW_X_DRIVER == HW_X11
-    const XChar2b buf = RuneToXChar2b(r);
-    XDRAW(newcol, 1, &buf, 1);
-#else
-    const Utf8 buf(r);
-    XDRAW(newcol, 1, buf.data(), buf.size());
-#endif
+    DrawCell(x, y, TCOL(newfg, newbg), cell);
+
   } else if (type & 0xF) {
     /* VGA hw-like cursor */
 
@@ -98,6 +71,9 @@ TW_ATTR_HIDDEN void XDRIVER::ShowCursor(uldat type, dat x, dat y) {
     SetFg(TCOLFG(color) ^ TCOLBG(color));
 
     udat i = this->xhfont * ((type & 0xF) - NOCURSOR) / (SOLIDCURSOR - NOCURSOR);
+
+    const int startx = (x - this->xhw_startx) * this->xwfont;
+    const int starty = (y - this->xhw_starty) * this->xhfont;
 
     XSetFunction(this->xdisplay, this->xgc, this->xsgc.function = GXxor);
     XFillRectangle(this->xdisplay, this->xwindow, this->xgc, startx, starty + this->xhfont - i,
