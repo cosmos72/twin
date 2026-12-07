@@ -46,7 +46,7 @@ public:
   }
 
   ~Hashmap() NOTHROW {
-    delete_chunks(chunks_);
+    clear();
   }
 
   void swap(Hashmap &other) NOTHROW {
@@ -143,7 +143,7 @@ public:
       case PRESENT:
         if (key == chunk.key_[offset]) {
           --size_;
-          chunk.delete_node(offset);
+          chunk.delete_node(offset, DELETED);
           return true;
         }
       case DELETED:
@@ -154,8 +154,8 @@ public:
     return false; // key not found
   }
 
-  void clear() {
-    delete_chunks(chunks_);
+  void clear() NOTHROW {
+    delete_chunks(chunks_, EMPTY);
     size_ = 0;
     fail_ = false;
     retry_ = 1;
@@ -182,20 +182,29 @@ private:
     }
 
     ~Chunk() NOTHROW {
-      delete_nodes();
+      delete_nodes(EMPTY);
     }
 
-    void delete_nodes() NOTHROW {
+    void delete_nodes(byte flag) NOTHROW {
       for (unsigned i = 0; i < REP; ++i) {
-        delete_node(i);
+        delete_node(i, flag);
       }
     }
 
-    void delete_node(unsigned i) NOTHROW {
-      if (i < REP && flag_[i] == PRESENT) {
-        value_[i].~VALUE();
-        key_[i].~KEY();
-        flag_[i] = DELETED;
+    void delete_node(unsigned i, byte flag) NOTHROW {
+      if (i < REP) {
+        switch (flag_[i]) {
+        case PRESENT:
+          value_[i].~VALUE();
+          key_[i].~KEY();
+          /*FALLTHROUGH*/
+        case DELETED:
+          flag_[i] = flag;
+          break;
+        case EMPTY:
+        default:
+          break;
+        }
       }
     }
 
@@ -208,9 +217,9 @@ private:
     }
   };
 
-  static void delete_chunks(Array<Chunk> &chunks) NOTHROW {
+  static void delete_chunks(Array<Chunk> &chunks, byte flag) NOTHROW {
     for (size_type i = 0; i < chunks.size(); ++i) {
-      chunks[i].delete_nodes();
+      chunks[i].delete_nodes(flag);
     }
   }
 
