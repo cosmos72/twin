@@ -55,6 +55,9 @@ inline to_chars_result to_chars(Span<char> out, unsigned char val, unsigned base
   return to_chars(out, (unsigned long)val, base);
 }
 
+/** convert double to string */
+to_chars_result to_chars(Span<char> out, double val) NOTHROW;
+
 /** copy chars to string */
 to_chars_result to_chars(Span<char> out, View<char> val) NOTHROW;
 

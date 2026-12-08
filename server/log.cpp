@@ -32,6 +32,10 @@ Logger &Logger::operator<<(unsigned long value) NOTHROW {
   written += to_chars(available_span(), value).written;
   return *this;
 }
+Logger &Logger::operator<<(double value) NOTHROW {
+  written += to_chars(available_span(), value).written;
+  return *this;
+}
 Logger &Logger::operator<<(View<char> value) NOTHROW {
   written += to_chars(available_span(), value).written;
   return *this;

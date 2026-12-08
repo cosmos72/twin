@@ -16,6 +16,7 @@
 #include <cassert>
 #include <cstring> // memcpy()
 #include <climits> // CHAR_BIT
+#include <cstdio>  // snprintf()
 
 /** convert a small number (<= 36) to a single printed digit */
 static char to_char(unsigned val) NOTHROW {
@@ -57,7 +58,23 @@ to_chars_result to_chars(Span<char> dst, unsigned long val, unsigned base) NOTHR
   const size_t dst_n = dst.size();
   const size_t n = src_n <= dst_n ? src_n : dst_n;
   std::memcpy(dst.data(), addr, n);
-  return to_chars_result(n, val == 0 && dst_n >= src_n ? SUCCESS : NOTABLES);
+  return to_chars_result(n, dst_n >= src_n ? SUCCESS : NOTABLES);
+}
+
+to_chars_result to_chars(Span<char> dst, double val) NOTHROW {
+  if (!dst) {
+    return to_chars_result(0, NOTABLES);
+  }
+  char buf[48];
+  int len = snprintf(buf, sizeof(buf), "%f", val);
+  if (len <= 0) {
+    return to_chars_result(0, INVALERROR);
+  }
+  size_t src_n = (size_t)len < sizeof(buf) ? (size_t)len : sizeof(buf) - 1;
+  const size_t dst_n = dst.size();
+  const size_t n = src_n <= dst_n ? src_n : dst_n;
+  std::memcpy(dst.data(), buf, n);
+  return to_chars_result(n, dst_n >= src_n ? SUCCESS : NOTABLES);
 }
 
 to_chars_result to_chars(Span<char> dst, View<char> src) NOTHROW {

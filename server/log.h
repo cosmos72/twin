@@ -46,6 +46,8 @@ public:
   }
   Logger &operator<<(unsigned long value) NOTHROW;
 
+  Logger &operator<<(double value) NOTHROW;
+
   // also accepts string literals, thanks to implicit constructor
   // template<size_t N> View(const T (&addr)[N])
   Logger &operator<<(View<char> value) NOTHROW;

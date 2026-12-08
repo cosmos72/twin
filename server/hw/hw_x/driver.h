@@ -100,7 +100,6 @@ private:
   static ldat FontScoreOf(udat fontwidth, udat fontheight, ldat width, ldat height);
   ldat MonospaceFontScore(const XFontStruct *info, udat fontwidth, udat fontheight,
                           ldat best_score);
-  char *AutodetectFont(const char *family, udat fontwidth, udat fontheight);
   bool LoadFont(const char *fontname, udat fontwidth, udat fontheight);
   static void Beep(Tdisplay hw);
   static void Configure(Tdisplay hw, udat resource, byte todefault, udat value);
@@ -114,7 +113,11 @@ private:
   void SetColors(tcolor col);
   unsigned long ColorToPixel(trgb rgb);
   bool FontIsDualWidth(const XFontStruct *info);
-#if HW_X_DRIVER == HW_XFT
+#if HW_X_DRIVER == HW_X11
+  char *AutodetectFont(const char *family, udat fontwidth, udat fontheight);
+  void DrawString16(dat x, dat y, tcolor col, const XChar2b *str, int len);
+#elif HW_X_DRIVER == HW_XFT
+  XftFont *AutodetectFont(const char *family, udat fontwidth, udat fontheight);
   static ldat CalcFontScore(udat fontwidth, udat fontheight, int weight, XftFont *fontp,
                             const char *fontname);
   static void CopyColor(trgb rgb, unsigned long pixel, XftColor *dst);
@@ -124,8 +127,6 @@ private:
   void UpdateFontMap(unsigned font_index);
   void UpdateFontMap(unsigned font_index, const FcCharSet *charset);
   void QuitFontMap();
-#elif HW_X_DRIVER == HW_X11
-  void DrawString16(dat x, dat y, tcolor col, const XChar2b *str, int len);
 #endif
   void DrawCell(dat x, dat y, tcolor col, tcell cell);
   void DrawSome(dat x, dat y, ldat len);

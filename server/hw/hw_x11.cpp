@@ -208,6 +208,27 @@ TW_ATTR_HIDDEN char *x11_driver::AutodetectFont(const char *family, udat fontwid
   return best;
 }
 
+TW_ATTR_HIDDEN bool x11_driver::LoadFont(const char *fontname, udat fontwidth, udat fontheight) {
+  char *alloc_fontname = AutodetectFont(fontname, fontwidth, fontheight);
+  fontname = alloc_fontname;
+  if (!fontname) {
+    fontname = "fixed";
+  }
+  XFontStruct *font = this->xsfont = XLoadQueryFont(this->xdisplay, fontname);
+  FreeMem(alloc_fontname); /* allocated by CloneStr() */
+
+  if (font) {
+    this->xwfont = font->min_bounds.width;
+    this->xwidth = this->xwfont * (hw->X = GetDisplayWidth());
+    this->xhfont = (this->xupfont = font->ascent) + font->descent;
+    this->xheight = this->xhfont * (hw->Y = GetDisplayHeight());
+
+    log(INFO) << "      selected " << this->xwfont << "x" << this->xhfont << " font `"
+              << Chars::from_c(fontname) << "'\n";
+  }
+  return font != NULL;
+}
+
 TW_ATTR_HIDDEN bool x11_driver::AllocColor(Visual *xvisual, Colormap colormap, XColor *color,
                                            unsigned long *pixel, int color_num) {
   (void)xvisual;

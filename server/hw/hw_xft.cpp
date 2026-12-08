@@ -202,20 +202,45 @@ TW_ATTR_HIDDEN ldat xft_driver::CalcFontScore(udat fontwidth, udat fontheight, i
   return score;
 }
 
-static FcPattern *xft_CreateFcPattern(udat fontheight, FcChar8 *file) {
-  if (!file) {
+static FcPattern *xft_CreateFcPattern(int fontheight) {
+  FcPattern *pattern = FcPatternCreate();
+  if (!pattern) {
     return NULL;
   }
-  return FcPatternBuild(NULL,                                                  /**/
-                        FC_PIXEL_SIZE, FcTypeInteger, int(fontheight * 5 / 6), /**/
-                        FC_FILE, FcTypeString, file, NULL);
+  FcCharSet *charset = FcCharSetCreate();
+  if (charset) {
+    FcCharSetAddChar(charset, 32);
+    FcCharSetAddChar(charset, 126);
+    FcPatternAddCharSet(pattern, FC_CHARSET, charset);
+  }
+  FcPatternAddBool(pattern, FC_OUTLINE, FcTrue);
+  FcPatternAddBool(pattern, FC_SCALABLE, FcTrue);
+  FcPatternAddInteger(pattern, FC_SPACING, FC_MONO);
+  FcPatternAddDouble(pattern, FC_PIXEL_SIZE, fontheight * 5 / 6);
+  // FcPatternAddInteger(pattern, FC_WEIGHT, FC_WEIGHT_REGULAR);
+  // FcPatternAddInteger(pattern, FC_SLANT, FC_SLANT_ROMAN);
+
+  FcConfigSubstitute(NULL, pattern, FcMatchPattern);
+  FcDefaultSubstitute(pattern);
+
+  return pattern;
 }
 
-/* return name of selected font in allocated (char *) */
-TW_ATTR_HIDDEN char *xft_driver::AutodetectFont(const char *family, udat fontwidth,
-                                                udat fontheight) {
-  char *fontname = NULL;
-  FcPattern *best_pattern = NULL;
+static FcFontSet *xft_CreateFcFontSet(FcPattern *pattern) {
+  FcResult result;
+  FcFontSet *fonts = FcFontSort(NULL, pattern, FcTrue, NULL, &result);
+
+  if (fonts && result != FcResultMatch) {
+    FcFontSetDestroy(fonts);
+    fonts = NULL;
+  }
+  return fonts;
+}
+
+/* return selected font */
+TW_ATTR_HIDDEN XftFont *xft_driver::AutodetectFont(const char *family, udat fontwidth,
+                                                   udat fontheight) {
+  XftFont *best_font = NULL;
   ldat best_score = TW_MINLDAT;
   const char *path = family && (strchr(family, '.') || strchr(family, '/')) ? family : NULL;
 
@@ -227,105 +252,124 @@ TW_ATTR_HIDDEN char *xft_driver::AutodetectFont(const char *family, udat fontwid
    *    medium weight (50 <= weight <= 200)
    *    highest font score (closest to fontwidth X fontheight)
    */
-  FcFontSet *fontset = XftListFonts(this->xdisplay, DefaultScreen(this->xdisplay), /**/
-#undef TWIN_XFT_EXPERIMENT
-#ifdef TWIN_XFT_EXPERIMENT
-                                    FC_FAMILY, XftTypeString, "Noto Color Emoji", /**/
-#else
-                                    FC_OUTLINE, XftTypeBool, FcTrue,  /**/
-                                    FC_SCALABLE, XftTypeBool, FcTrue, /**/
-                                    FC_SPACING, XftTypeInteger, 100,  /**/
-                                    FC_SLANT, XftTypeInteger, 0,      /**/
-#endif
-                                    (char *)0, FC_OUTLINE, FC_SCALABLE, FC_SPACING, FC_SLANT,
-                                    FC_WEIGHT, FC_FAMILY, FC_FILE, (char *)0);
+  FcPattern *pattern = xft_CreateFcPattern(fontheight);
+  if (!pattern) {
+    return NULL;
+  }
+  FcFontSet *fontset = xft_CreateFcFontSet(pattern);
+  if (!fontset) {
+    FcPatternDestroy(pattern);
+    return NULL;
+  }
 
-  if (fontset) {
-    log(INFO) << "      found monospace fonts: ";
-    for (int i = 0; i < fontset->nfont; ++i) {
-      XftFont *fontp;
-      FcPattern *fc_pattern;
-      FcChar8 *fc_file, *fc_family;
-      const char *c_file, *c_family;
-      int weight;
+  log(INFO) << "      found " << fontset->nfont << " monospace fonts: ";
+  for (int i = 0; i < fontset->nfont; ++i) {
+    XftFont *fontp;
+    FcPattern *pattern_i = fontset->fonts[i];
+    FcChar8 *file_i, *family_i;
+    const char *c_file, *c_family;
+    int weight;
 #ifdef TWIN_XFT_EXPERIMENT
-      int spacing, slant;
-      FcBool outline, scalable;
+    int spacing, slant;
+    FcBool outline, scalable;
+    FcPatternPrint(pattern_i);
 #endif
-      if (FcPatternGetString(fontset->fonts[i], FC_FILE, 0, &fc_file) != FcResultMatch) {
-        fc_file = NULL;
-      }
-      c_file = fc_file ? (const char *)fc_file : "";
-      if (FcPatternGetString(fontset->fonts[i], FC_FAMILY, 0, &fc_family) != FcResultMatch) {
-        fc_family = NULL;
-      }
-      c_family = fc_family ? (const char *)fc_family : "";
+    if (FcPatternGetString(pattern_i, FC_FILE, 0, &file_i) != FcResultMatch) {
+      file_i = NULL;
+    }
+    c_file = file_i ? (const char *)file_i : "";
+    if (FcPatternGetString(pattern_i, FC_FAMILY, 0, &family_i) != FcResultMatch) {
+      family_i = NULL;
+    }
+    c_family = family_i ? (const char *)family_i : "";
 #ifdef TWIN_XFT_EXPERIMENT
-      if (FcPatternGetBool(fontset->fonts[i], FC_OUTLINE, 0, &outline) != FcResultMatch) {
-        outline = FcDontCare;
-      }
-      if (FcPatternGetBool(fontset->fonts[i], FC_SCALABLE, 0, &scalable) != FcResultMatch) {
-        scalable = FcDontCare;
-      }
-      if (FcPatternGetInteger(fontset->fonts[i], FC_SPACING, 0, &spacing) != FcResultMatch) {
-        spacing = -1;
-      }
-      if (FcPatternGetInteger(fontset->fonts[i], FC_SLANT, 0, &spacing) != FcResultMatch) {
-        slant = -1;
-      }
-      log(INFO) << Chars(", ", i == 0 ? 0 : 2) << Chars::from_c(c_family) << ", outline "
-                << outline                   /**/
-                << ", scalable " << scalable /**/
-                << ", spacing " << spacing   /**/
-                << ", slant " << slant       /**/
-                << ", file " << Chars::from_c(c_file);
+    if (FcPatternGetBool(pattern_i, FC_OUTLINE, 0, &outline) != FcResultMatch) {
+      outline = FcDontCare;
+    }
+    if (FcPatternGetBool(pattern_i, FC_SCALABLE, 0, &scalable) != FcResultMatch) {
+      scalable = FcDontCare;
+    }
+    if (FcPatternGetInteger(pattern_i, FC_SPACING, 0, &spacing) != FcResultMatch) {
+      spacing = -1;
+    }
+    if (FcPatternGetInteger(pattern_i, FC_SLANT, 0, &spacing) != FcResultMatch) {
+      slant = -1;
+    }
+    log(INFO) << Chars(", ", i == 0 ? 0 : 2) << Chars::from_c(c_family) << ", outline "
+              << outline                   /**/
+              << ", scalable " << scalable /**/
+              << ", spacing " << spacing   /**/
+              << ", slant " << slant       /**/
+              << ", file " << Chars::from_c(c_file);
+    continue;
+#else
+    if (FcPatternGetInteger(pattern_i, FC_WEIGHT, 0, &weight) != FcResultMatch) {
       continue;
-#else
-      if (FcPatternGetInteger(fontset->fonts[i], FC_WEIGHT, 0, &weight) != FcResultMatch) {
-        continue;
-      }
-      if ((weight < FC_WEIGHT_LIGHT) || (weight > FC_WEIGHT_BOLD)) {
-        continue;
-      }
-      log(INFO) << Chars(", ", i == 0 ? 0 : 2) << Chars::from_c(c_family);
+    }
+    if ((weight < FC_WEIGHT_LIGHT) || (weight > FC_WEIGHT_BOLD)) {
+      continue;
+    }
+    log(INFO) << Chars(", ", i == 0 ? 0 : 2) << Chars::from_c(c_family);
 #endif
-      if (path ? strstr(c_file, path) != NULL : family ? strstr(c_family, family) != NULL : true) {
-        /* ok, font matches requested text */
-      } else {
-        log(INFO) << " [x]";
-        continue;
-      }
+    if (path ? strstr(c_file, path) != NULL : family ? strstr(c_family, family) != NULL : true) {
+      /* ok, font matches requested text */
+    } else {
+      log(INFO) << " [x]";
+      continue;
+    }
 
-      if (!(fc_pattern = xft_CreateFcPattern(fontheight, fc_file))) {
-        log(INFO) << " [-]";
-      } else if (!(fontp = XftFontOpenPattern(this->xdisplay, fc_pattern))) {
-        log(INFO) << " [-]";
-        FcPatternDestroy(fc_pattern);
-      } else {
-        /* XftFontOpenPattern() takes ownership of the FcPattern argument: */
-        /* cannot touch created fc_pattern anymore */
-        ldat score = CalcFontScore(fontwidth, fontheight, weight, fontp, c_file);
-        log(INFO) << " [" << score << "]";
-        if ((!best_pattern || score > best_score) &&
-            (fc_pattern = xft_CreateFcPattern(fontheight, fc_file))) {
-          if (best_pattern) {
-            FcPatternDestroy(best_pattern);
-          }
-          best_pattern = fc_pattern;
-          best_score = score;
+    FcPattern *prepared = FcFontRenderPrepare(NULL, pattern, pattern_i);
+    if (!prepared) {
+      log(INFO) << " [-]";
+    } else if (!(fontp = XftFontOpenPattern(this->xdisplay, prepared))) {
+      log(INFO) << " [-]";
+      FcPatternDestroy(pattern_i);
+    } else {
+      /* XftFontOpenPattern() takes ownership of the FcPattern argument: */
+      /* cannot touch duplicated pattern_i anymore */
+      ldat score = CalcFontScore(fontwidth, fontheight, weight, fontp, c_file);
+      log(INFO) << " [" << score << "]";
+      if (!best_font || score > best_score) {
+        if (best_font) {
+          XftFontClose(this->xdisplay, best_font);
         }
-        XftFontClose(this->xdisplay, fontp);
+        best_font = fontp;
+        best_score = score;
       }
     }
-    FcFontSetDestroy(fontset);
   }
+  FcFontSetDestroy(fontset);
   log(INFO) << "\n";
+  return best_font;
+}
 
-  if (best_pattern) {
-    fontname = (char *)FcNameUnparse(best_pattern);
-    FcPatternDestroy(best_pattern);
+TW_ATTR_HIDDEN bool xft_driver::LoadFont(const char *fontname, udat fontwidth, udat fontheight) {
+  XftFont *font = AutodetectFont(fontname, fontwidth, fontheight);
+  if (!font) {
+    font = XftFontOpenName(this->xdisplay, DefaultScreen(this->xdisplay), "Mono");
   }
-  return fontname;
+
+  if (font) {
+    this->xtfont_n = 1;
+    this->xtfonts[0] = font;
+    this->xwidth = (this->xwfont = font->max_advance_width) * (hw->X = GetDisplayWidth());
+    this->xhfont = (this->xupfont = font->ascent) + font->descent;
+    this->xheight = this->xhfont * (hw->Y = GetDisplayHeight());
+
+    FcPattern *pattern = font->pattern;
+    FcChar8 *fc_fullname;
+    Chars fullname;
+    if (FcPatternGetString(pattern, FC_FULLNAME, 0, &fc_fullname) == FcResultMatch) {
+      fullname = Chars::from_c((const char *)fc_fullname);
+    }
+    double pixelsize;
+    if (FcPatternGetDouble(pattern, FC_PIXEL_SIZE, 0, &pixelsize) != FcResultMatch) {
+      pixelsize = 0.0 / 0.0;
+    }
+    log(INFO) << "      selected " << this->xwfont << "x" << this->xhfont << " font `" << fullname
+              << "' pixelsize " << pixelsize << "\n";
+  }
+  return font != NULL;
 }
 
 TW_ATTR_HIDDEN bool xft_driver::AllocColor(Visual *visual, Colormap colormap, XColor *color,
