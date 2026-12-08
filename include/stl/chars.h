@@ -42,6 +42,10 @@ public:
   // create from possibly nul-terminated C array of chars, limited to maximum length
   static Chars from_c_maxlen(const char c_str[], size_t max_len) NOTHROW;
 
+  bool contains(char ch) const NOTHROW {
+    return find0(*this, Chars(&ch, 1)) != size_t(-1);
+  }
+
   bool contains(Chars substr) const NOTHROW {
     return find0(*this, substr) != size_t(-1);
   }

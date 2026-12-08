@@ -11,7 +11,7 @@
 #include <cstring> // memchr(), strlen()
 
 Chars Chars::from_c(const char *c_str) NOTHROW {
-  return Chars(c_str, c_str ? strlen(c_str) : 0);
+  return Chars(c_str ? c_str : "", c_str ? strlen(c_str) : 0);
 }
 
 Chars Chars::from_c_maxlen(const char c_str[], size_t max_len) NOTHROW {

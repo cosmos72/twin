@@ -119,7 +119,7 @@ private:
 #elif HW_X_DRIVER == HW_XFT
   XftFont *AutodetectFont(const char *family, udat fontwidth, udat fontheight);
   static ldat CalcFontScore(udat fontwidth, udat fontheight, int weight, XftFont *fontp,
-                            const char *fontname);
+                            Chars fontname);
   static void CopyColor(trgb rgb, unsigned long pixel, XftColor *dst);
   void DrawCells(dat x, dat y, tcolor col, const tcell *cells, udat len);
   XftFont *FontForRune(trune r) const;

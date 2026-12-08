@@ -156,7 +156,7 @@ TW_ATTR_HIDDEN char *x11_driver::AutodetectFont(const char *family, udat fontwid
   byte beatable_score = ttrue, look_up = fontheight >= 10 && (fontheight % 10) >= 5;
 
   if (family) {
-    return strdup(family);
+    return CloneStr(family);
   }
   size_t pattern_len = strlen(patterns[0].wildcard) + 1 + 3 * sizeof(unsigned);
   pattern = (char *)AllocMem(pattern_len);
