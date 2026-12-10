@@ -65,18 +65,38 @@ TW_ATTR_HIDDEN void xft_driver::DrawCells(dat x, dat y, tcolor col, const tcell 
 
   unsigned rune_n = 0;
   unsigned buf_n = 0;
-  FcChar8 buf[TW_SMALLBUFF * 4 + 3]; /* enough space for 4-byte UTF-8 sequence */
+  // enough space for TW_SMALLBUFF UTF-8 sequences, each one 4-bytes long,
+  // followed by two extra UTF-8 sequences for drawing a rune twice, each one 4-bytes long
+  FcChar8 buf[(TW_SMALLBUFF + 2) * 4];
 
   for (int i = 0; i < len; ++i) {
-    trune r = TRUNE(cells[i]);
-    const bool wide = trune_is_wide(r);
-    if (wide) {
-      if (trune_is_wide_right(r)) {
-        continue;
+    trune r2, r = TRUNE(cells[i]);
+    byte draw_twice = 0;
+    if (trune_is_wide(r)) {
+      if (trune_is_wide_left(r) && i + 1 < len &&          //
+          trune_is_wide_right(r2 = TRUNE(cells[i + 1])) && //
+          (r = trune_wide_to_utf32(r)) == trune_wide_to_utf32(r2)) {
+        // we are drawing both halves of a wide rune, good:
+        // skip the right half of the wide rune
+        i++;
+        // temporary: until we have proper support for fallback fonts
+        // containing actually wide glyphs, draw the rune twice
+        draw_twice = 1;
+      } else {
+        // cannot yet draw only half of a wide rune,
+        // so draw replacement character instead
+        r = 0xFFFD;
       }
-      r = trune_wide_to_utf32(r);
     }
-    XftFont *rfont = (r >= 32 && r <= 126) ? this->xtfonts[0] : FontForRune(r);
+    XftFont *rfont = NULL;
+    if ((r < ' ' || r > '~') && !(rfont = FontForRune(r))) {
+      // no available font contains rune, so draw replacement character instead
+      r = 0xFFFD;
+    }
+    if (!rfont) {
+      rfont = this->xtfonts[0];
+    }
+    // flush buffer if full, before appending more UTF-8 sequences */
     if (buf_n >= TW_SMALLBUFF * 4 || font != rfont) {
       XftDrawStringUtf8(this->xtdraw, this->xtfg, font, /**/
                         startx, starty + font->ascent, buf, buf_n);
@@ -89,8 +109,11 @@ TW_ATTR_HIDDEN void xft_driver::DrawCells(dat x, dat y, tcolor col, const tcell 
     const Utf8 u(r);
     const size_t u_len = u.size();
     memcpy(buf + buf_n, u.data(), u_len);
-    buf_n += u_len;
-    rune_n++;
+    if (draw_twice) {
+      memcpy(buf + buf_n + u_len, u.data(), u_len);
+    }
+    buf_n += u_len << draw_twice;
+    rune_n += 1 << draw_twice;
   }
   if (buf_n) {
     XftDrawStringUtf8(this->xtdraw, this->xtfg, font, /**/
