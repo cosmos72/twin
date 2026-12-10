@@ -72,7 +72,7 @@ TW_ATTR_HIDDEN void xft_driver::DrawCells(dat x, dat y, tcolor col, const tcell 
 
   for (int i = 0; i < len; ++i) {
     trune r2, r = TRUNE(cells[i]);
-    byte draw_twice = 0;
+    bool draw_twice = false;
     if (trune_is_wide(r)) {
       if (trune_is_wide_left(r) && i + 1 < len &&          //
           trune_is_wide_right(r2 = TRUNE(cells[i + 1])) && //
@@ -81,8 +81,8 @@ TW_ATTR_HIDDEN void xft_driver::DrawCells(dat x, dat y, tcolor col, const tcell 
         // skip the right half of the wide rune
         i++;
         // temporary: until we have proper support for fallback fonts
-        // containing actually wide glyphs, draw the rune twice
-        draw_twice = 1;
+        // actually containing wide glyphs, draw the rune twice
+        draw_twice = true;
       } else {
         // cannot yet draw only half of a wide rune,
         // so draw replacement character instead
