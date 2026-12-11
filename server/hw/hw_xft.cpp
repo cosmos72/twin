@@ -62,70 +62,78 @@ TW_ATTR_HIDDEN void xft_driver::DrawCells(dat x, dat y, tcolor col, const tcell 
   XftFont *font0 = this->xtfonts[0];
   XftFont *font = font0;
 
-  XftDrawRect(this->xtdraw, this->xtbg, startx, starty, len * font->max_advance_width,
-              font->ascent + font->descent);
+  XftDrawRect(this->xtdraw, this->xtbg, startx, starty, len * this->xwfont, this->xhfont);
 
   unsigned rune_n = 0;
   // enough space for TW_SMALLBUFF runes,
-  // plus by two extra slots for drawing a rune twice
+  // plus by two extra slots for drawing replacement characters for wide runes
   FcChar32 buf[TW_SMALLBUFF + 2];
 
   for (int i = 0; i < len; ++i) {
-    trune r2, r = TRUNE(cells[i]);
-    bool draw_twice = false;
-    if (trune_is_wide(r)) {
-      if (trune_is_wide_left(r) && i + 1 < len &&          //
-          trune_is_wide_right(r2 = TRUNE(cells[i + 1])) && //
-          (r = trune_wide_to_utf32(r)) == trune_wide_to_utf32(r2)) {
-        // we are drawing both halves of a wide rune, good:
-        // skip the right half of the wide rune
-        i++;
-        // temporary: until we have proper support for fallback fonts
-        // actually containing wide glyphs, draw the rune twice
-        draw_twice = true;
-      } else {
-        // cannot yet draw only half of a wide rune,
-        // so draw replacement character instead
-        r = 0xFFFD;
+    trune r = TRUNE(cells[i]);
+    enum CLIP_LR { CLIP_NONE, CLIP_LEFT, CLIP_RIGHT } clip_lr = CLIP_NONE;
+    bool wide = false;
 
-        // TODO: use clipping to draw only half wide rune as follows:
-        // Note: we can draw out-of-order, i.e. execute the snippet below without flushing buf,
-        // as long as we append a single space to buf IF there are more characters to draw
-#ifdef TWIN_HW_XFT_WIDE_FONTS_TODO
-        const XRectangle clip = {(short)(startx), (short)(starty - font0->ascent),
-                                 (unsigned short)(font0->max_advance_width),
-                                 (unsigned short)(font0->ascent + font0->descent)};
-        XftDrawSetClipRectangles(this->xtdraw, 0, 0, &clip, 1);
-        const FcChar32 ch = r;
-        XftDrawString32(this->xtdraw, this->xtfg, font,
-                        startx, // - font0->max_advance_width, // for drawing the right half
-                        starty + font->ascent, &ch, 1);
-        XftDrawSetClip(this->xtdraw, None);
-#endif
+    if (trune_is_wide(r)) {
+      trune s, r32 = trune_wide_to_utf32(r);
+      const bool wide_left = trune_is_wide_left(r);
+      if (wide_left && i + 1 < len &&                     //
+          trune_is_wide_right(s = TRUNE(cells[i + 1])) && //
+          r32 == trune_wide_to_utf32(s)) {
+        // good, we are drawing both halves of a wide rune: skip the right half
+        wide = true;
+        i++;
+      } else {
+        // use clipping to draw only half of a wide rune
+        clip_lr = wide_left ? CLIP_LEFT : CLIP_RIGHT;
       }
+      r = r32;
     }
     // choose the font for drawing rune r
     XftFont *rfont = NULL;
     if ((r < ' ' || r > '~') && !(rfont = FontForRune(r))) {
       // no available font contains rune, so draw replacement character instead
       r = 0xFFFD;
+      clip_lr = CLIP_NONE;
     }
     if (!rfont) {
       rfont = font0;
     }
-    // flush buffer if full, before appending more UTF-8 sequences */
-    if (rune_n >= TW_SMALLBUFF || font != rfont) {
+    // flush buffer if full, before appending more runes */
+    if (rune_n >= TW_SMALLBUFF || font != rfont || clip_lr != CLIP_NONE) {
       XftDrawString32(this->xtdraw, this->xtfg, font, startx, starty + font->ascent, buf, rune_n);
       startx += rune_n * this->xwfont;
       font = rfont;
       rune_n = 0;
     }
 
-    buf[rune_n++] = r;
-    if (draw_twice) {
+    if (clip_lr == CLIP_NONE) {
       buf[rune_n++] = r;
+      // some fonts claim to contain wide glyphs while the font itself is NOT wide,
+      // or we may be drawing a replacement character:
+      // in both cases, draw a space after the rune
+      if (wide && rfont->max_advance_width < 2 * this->xwfont) {
+        buf[rune_n++] = ' ';
+      }
+      continue;
     }
+
+    // use clipping to draw only half of a wide rune
+    //
+    // Note: we could draw out-of-order, i.e. execute the snippet below without flushing buf,
+    // as long as we append a single space to buf IF there are more characters to draw
+    // and IF font == font0
+
+    const int drawx = startx + rune_n * this->xwfont;
+    const XRectangle rectangle = {0, 0, (unsigned short)this->xwfont, (unsigned short)this->xhfont};
+    XftDrawSetClipRectangles(this->xtdraw, drawx, starty, &rectangle, 1);
+    const FcChar32 ch = r;
+    XftDrawString32(this->xtdraw, this->xtfg, font,
+                    drawx - (clip_lr == CLIP_RIGHT ? this->xwfont : 0), //
+                    starty + font->ascent, &ch, 1);
+    XftDrawSetClip(this->xtdraw, None);
   }
+
   if (rune_n) {
     XftDrawString32(this->xtdraw, this->xtfg, font, startx, starty + font->ascent, buf, rune_n);
   }
