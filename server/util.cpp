@@ -329,6 +329,10 @@ byte SelectionAppend(Chars data) {
 }
 
 byte SelectionAppendRune(trune rune) {
+  // deduplicate wide runes, which usually appear as left+right pairs:
+  // Utf8(trune) already correctly handles trunes tagged as wide,
+  // i.e. it removes any 'wide-left' tag, and converts 'wide-right' tag
+  // to invalid, zero-length Utf8
   return All->Selection->Data.append(Utf8(rune));
 }
 
@@ -354,13 +358,10 @@ public:
   bool cells(const tcell *cells, size_t n) {
     bool ok = true;
     for (; ok && n != 0; ++cells, --n) {
-      const trune r = TRUNE(*cells);
-      if (trune_is_wide_right(r)) {
-        // deduplicate wide runes: they usually appear as left+right pairs
-        continue;
-      }
-      // method rune() already handles trunes tagged wide-left
-      ok = rune(r);
+      // deduplicate wide runes:
+      // trune(r) already correctly handles trune tagged as wide:
+      // it removes any 'wide-left' tag, and ignores trune tagged 'wide-right'
+      ok = rune(TRUNE(*cells));
     }
     return ok;
   }

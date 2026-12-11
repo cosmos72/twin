@@ -306,9 +306,8 @@ TW_ATTR_HIDDEN void tty_driver::FlushHW(Tdisplay hw) {
 }
 
 TW_ATTR_HIDDEN byte tty_driver::DrawRune(Tdisplay hw, trune r, trune prev, trune next) {
-  uldat start = 1, end;
+  tty_driver *self = ttydriver(hw);
   byte step = 1;
-  char buf[5];
 
   if (!trune_is_valid(r)) {
     // invalid rune, draw the replacement char instead
@@ -324,35 +323,15 @@ TW_ATTR_HIDDEN byte tty_driver::DrawRune(Tdisplay hw, trune r, trune prev, trune
                ch == trune_wide_to_utf32(prev)) {
       // draw wide-right rune:
       // move one char to the left with CTRL+H i.e '\x08' then draw the whole wide rune
-      buf[0] = '\x08';
-      start = 0;
+      fputc('\x08', self->out);
     } else {
       // terminals cannot draw half of a wide rune: draw a space instead
       ch = (trune)' ';
     }
     r = ch;
   }
-  if (r <= 0x7F) {
-    buf[1] = r;
-    end = 2;
-  } else if (r <= 0x7FF) {
-    buf[1] = (r >> 6) | 0xC0;
-    buf[2] = (r & 0x3F) | 0x80;
-    end = 3;
-  } else if (r <= 0xFFFF) {
-    buf[1] = (r >> 12) | 0xE0;
-    buf[2] = ((r >> 6) & 0x3F) | 0x80;
-    buf[3] = (r & 0x3F) | 0x80;
-    end = 4;
-  } else {
-    buf[1] = (r >> 18) | 0xF0;
-    buf[2] = ((r >> 12) & 0x3F) | 0x80;
-    buf[3] = ((r >> 6) & 0x3F) | 0x80;
-    buf[4] = (r & 0x3F) | 0x80;
-    end = 5;
-  }
-  tty_driver *self = ttydriver(hw);
-  fwrite(buf + start, 1, end - start, self->out);
+  const Utf8 utf8(r);
+  fwrite(utf8.data(), 1, utf8.size(), self->out);
   return step;
 }
 

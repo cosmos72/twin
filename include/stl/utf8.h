@@ -44,6 +44,10 @@ public:
   }
 
   // convert Unicode codepoint 'rune' from UTF-32 to UTF-8
+  //
+  // also deduplicates wide runes, which usually appear as left+right pairs:
+  // Utf8(trune) removes any 'wide-left' tag from a trune,
+  // and converts a trune tagged 'wide-right' to invalid, zero-length Utf8
   explicit Utf8(trune rune) NOTHROW {
     u.val = from_rune(rune).val;
   }

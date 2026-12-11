@@ -9,7 +9,7 @@
 #include "stl/utf8.h"
 #include "stl/chars.h"
 
-#include <Tw/autoconf.h> /* for TW_HAVE* macros */
+#include <Tw/autoconf.h> /* TW_HAVE_* */
 #include <Tw/trune.h>    /* TRUNE_MAX, trune*wide*() */
 
 #ifdef TW_HAVE_ARPA_INET_H
@@ -17,37 +17,39 @@
 #endif
 
 // convert Unicode codepoint 'rune' from UTF-32 to UTF-8
-// also accepts wide-tagged runes in the range 0x110000 ... 0x18ffff
+// also accepts wide-left trunes in the range 0x110000 ... 0x15ffff
+// rejects wide-right trunes, converting them to invalid Utf8
 Utf8::seq Utf8::from_rune(trune rune) NOTHROW {
   // replacement character is \uFFFD
-  const seq replacement = {"\xEF\xBF\xBD"};
   seq x = {};
-  if (rune < TRUNE_MAX + 1) {
-    if (trune_is_wide(rune)) {
-      // remove wide tag from rune, because it clobbers conversion to UTF-8
-      rune = trune_wide_to_utf32(rune);
+  if (rune >= TRUNE_WIDE_LEFT_MIN) {
+    if (rune >= TRUNE_WIDE_RIGHT_MIN) {
+      // convert invalid or wide-right trune to invalid Utf8
+      x.val = 0xFFFFFFFFu;
+      return x;
     }
-    if (rune <= 0x7F) {
-      x.b[0] = (char)rune;
-    } else if (rune <= 0x07FF) {
-      x.b[0] = 0xC0 | (rune >> 6);
-      x.b[1] = 0x80 | (rune & 0x3F);
-    } else if (rune <= 0xFFFF) {
-      if (rune == 0xFFFE || rune == 0xFFFF || (rune >= 0xD800 && rune <= 0xDFFF)) {
-        x.val = replacement.val;
-      } else {
-        x.b[0] = 0xE0 | (rune >> 12);
-        x.b[1] = 0x80 | ((rune >> 6) & 0x3F);
-        x.b[2] = 0x80 | (rune & 0x3F);
-      }
+    // remove wide tag from wide-left rune, because it clobbers conversion to UTF-8
+    rune = trune_wide_to_utf32(rune);
+  }
+  if (rune <= 0x7F) {
+    x.b[0] = (char)rune;
+  } else if (rune <= 0x07FF) {
+    x.b[0] = 0xC0 | (rune >> 6);
+    x.b[1] = 0x80 | (rune & 0x3F);
+  } else if (rune <= 0xFFFF) {
+    if (rune == 0xFFFE || rune == 0xFFFF || (rune >= 0xD800 && rune <= 0xDFFF)) {
+      const seq replacement = {"\xEF\xBF\xBD"};
+      x.val = replacement.val;
     } else {
-      x.b[0] = 0xF0 | (rune >> 18);
-      x.b[1] = 0x80 | ((rune >> 12) & 0x3F);
-      x.b[2] = 0x80 | ((rune >> 6) & 0x3F);
-      x.b[3] = 0x80 | (rune & 0x3F);
+      x.b[0] = 0xE0 | (rune >> 12);
+      x.b[1] = 0x80 | ((rune >> 6) & 0x3F);
+      x.b[2] = 0x80 | (rune & 0x3F);
     }
   } else {
-    x.val = replacement.val;
+    x.b[0] = 0xF0 | (rune >> 18);
+    x.b[1] = 0x80 | ((rune >> 12) & 0x3F);
+    x.b[2] = 0x80 | ((rune >> 6) & 0x3F);
+    x.b[3] = 0x80 | (rune & 0x3F);
   }
   return x;
 }
@@ -60,9 +62,12 @@ trune Utf8::to_rune(seq x) NOTHROW {
     rune = ((trune)(x.b[0] & 0x1F) << 6) | (x.b[1] & 0x3F);
   } else if (x.b[3] == 0) {
     rune = ((trune)(x.b[0] & 0xF) << 12) | ((trune)(x.b[1] & 0x3F) << 6) | (x.b[2] & 0x3F);
-  } else {
+  } else if (x.b[3] != char(0xFF)) {
     rune = ((trune)(x.b[0] & 0x7) << 18) | ((trune)(x.b[1] & 0x3F) << 12) |
            ((trune)(x.b[2] & 0x3F) << 6) | (x.b[3] & 0x3F);
+  } else {
+    // convert invalid Utf8 to invalid trune
+    rune = TRUNE_BAD;
   }
   return rune;
 }
@@ -75,8 +80,10 @@ size_t Utf8::to_size(seq x) NOTHROW {
     n = 2;
   } else if (x.b[3] == 0) {
     n = 3;
-  } else {
+  } else if (x.b[3] != char(0xFF)) {
     n = 4;
+  } else {
+    n = 0; // invalid Utf8
   }
   return n;
 }
@@ -89,8 +96,6 @@ Chars Utf8::chars() const NOTHROW {
 bool Utf8::parse(Chars chars, Chars *remaining) NOTHROW {
   const char *src = chars.data();
   const size_t srcn = chars.size();
-  // replacement character is \uFFFD
-  const seq replacement = {"\xEF\xBF\xBD"};
   seq x = {};
   uint8_t len = 0;
   bool ok = true;
@@ -118,6 +123,8 @@ bool Utf8::parse(Chars chars, Chars *remaining) NOTHROW {
   if (remaining) {
     *remaining = chars.view(len, srcn);
   }
+  // replacement character is \uFFFD
+  const seq replacement = {"\xEF\xBF\xBD"};
   u.val = ok ? x.val : replacement.val;
   return ok;
 }
@@ -134,6 +141,9 @@ bool Utf8::valid(seq x) NOTHROW {
    * 3. UTF8 sequences that decode to invalid codepoints [0xFFFE,0xFFFF]
    * 4. UTF8 sequences that decode to invalid codepoints > 0x10FFFF
    */
+  if (x.b[3] == char(0xFF)) {
+    return false;
+  }
   const trune rune = to_rune(x);
   const seq y = from_rune(rune);
   return x.val == y.val;

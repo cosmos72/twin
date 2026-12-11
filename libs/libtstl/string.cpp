@@ -24,13 +24,11 @@ bool String::append(View<trune> runes) NOTHROW {
   const size_t oldsize = size();
   bool ok = true;
   for (size_t i = 0, n = runes.size(); ok && i < n; i++) {
-    trune r = runes[i];
-    if (trune_is_wide_right(r)) {
-      // deduplicate wide runes: they usually appear as left+right pairs
-      continue;
-    }
-    // Utf8(trune) correctly handles trunes tagged as wide-left
-    ok = append(Utf8(r));
+    // deduplicate wide runes, which usually appear as left+right pairs:
+    // Utf8(trune) already correctly handles trunes tagged as wide,
+    // i.e. it removes any 'wide-left' tag, and converts 'wide-right' tag
+    // to invalid, zero-length Utf8
+    ok = append(Utf8(runes[i]));
   }
   if (!ok) {
     resize(oldsize);

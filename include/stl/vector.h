@@ -193,12 +193,14 @@ public:
   }
 
   bool append(View<T> src) NOTHROW {
-    const size_t oldn = size_;
-    const size_t srcn = src.size();
-    if (!resize0(oldn + srcn, false)) {
-      return false;
+    const size_t old_n = size_;
+    const size_t src_n = src.size();
+    if (src_n) {
+      if (!resize0(old_n + src_n, false)) {
+        return false;
+      }
+      span(old_n, size()).copy(src);
     }
-    span(oldn, size()).copy(src);
     return true;
   }
 
