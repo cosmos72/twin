@@ -214,7 +214,7 @@ TW_ATTR_HIDDEN bool XDRIVER::InitHW() {
                         SubstructureNotifyMask | KeyPressMask | ButtonPressMask |
                         ButtonReleaseMask | PointerMotionMask;
 
-      if (!LoadFont(fontname, fontwidth, fontheight)) {
+      if (!InitFontMap() || !LoadFont(fontname, fontwidth, fontheight)) {
         break;
       }
 
@@ -260,11 +260,6 @@ TW_ATTR_HIDDEN bool XDRIVER::InitHW() {
         }
         this->xtdraw = XftDrawCreate(this->xdisplay, this->xwindow, visual, colormap);
 
-        if (InitFontMap()) {
-          for (unsigned i = 0; i < xtfont_n; ++i) {
-            UpdateFontMap(i);
-          }
-        }
 #endif
 
 #ifdef TW_FEATURE_X11_XIM_XIC
@@ -453,12 +448,12 @@ TW_ATTR_HIDDEN void XDRIVER::QuitHW() {
   int screen = 0;
 
   if (this->xdisplay) {
-    for (unsigned i = 0; i < this->xtfont_n; i++) {
-      if (this->xtfonts[i] == NULL) {
-        break;
+    for (unsigned i = 0; i < N_OF(this->xtfonts); i++) {
+      XftFont *font = this->xtfonts[i];
+      if (font) {
+        XftFontClose(this->xdisplay, font);
+        this->xtfonts[i] = NULL;
       }
-      XftFontClose(this->xdisplay, this->xtfonts[i]);
-      this->xtfonts[i] = NULL;
     }
     screen = DefaultScreen(this->xdisplay);
     colormap = DefaultColormap(this->xdisplay, screen);

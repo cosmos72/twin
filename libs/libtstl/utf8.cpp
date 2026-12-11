@@ -19,12 +19,15 @@
 // convert Unicode codepoint 'rune' from UTF-32 to UTF-8
 // also accepts wide-left trunes in the range 0x110000 ... 0x15ffff
 // rejects wide-right trunes, converting them to invalid Utf8
+//
+//
+// note: we must write char(0xFF) instead of 0xFF because char may be a signed type
 Utf8::seq Utf8::from_rune(trune rune) NOTHROW {
   // replacement character is \uFFFD
   seq x = {};
   if (rune >= TRUNE_WIDE_LEFT_MIN) {
     if (rune >= TRUNE_WIDE_RIGHT_MIN) {
-      // convert invalid or wide-right trune to invalid Utf8
+      // convert invalid or wide-right trune to invalid, zero-length Utf8
       x.val = 0xFFFFFFFFu;
       return x;
     }
@@ -32,7 +35,7 @@ Utf8::seq Utf8::from_rune(trune rune) NOTHROW {
     rune = trune_wide_to_utf32(rune);
   }
   if (rune <= 0x7F) {
-    x.b[0] = (char)rune;
+    x.b[0] = char(rune);
   } else if (rune <= 0x07FF) {
     x.b[0] = 0xC0 | (rune >> 6);
     x.b[1] = 0x80 | (rune & 0x3F);
@@ -83,7 +86,7 @@ size_t Utf8::to_size(seq x) NOTHROW {
   } else if (x.b[3] != char(0xFF)) {
     n = 4;
   } else {
-    n = 0; // invalid Utf8
+    n = 0; // invalid, zero-length Utf8
   }
   return n;
 }
@@ -95,12 +98,12 @@ Chars Utf8::chars() const NOTHROW {
 // parse UTF-8 sequence from chars
 bool Utf8::parse(Chars chars, Chars *remaining) NOTHROW {
   const char *src = chars.data();
-  const size_t srcn = chars.size();
+  const size_t src_n = chars.size();
   seq x = {};
   uint8_t len = 0;
   bool ok = true;
   do {
-    if (srcn == 0) {
+    if (src_n == 0) {
       ok = false;
       break;
     }
@@ -108,7 +111,7 @@ bool Utf8::parse(Chars chars, Chars *remaining) NOTHROW {
     char ch = x.b[0] = src[0];
     len = 1;
     if ((ch & 0xC0) == 0xC0) {
-      const uint8_t max = srcn <= 4 ? srcn : 4;
+      const uint8_t max = src_n <= 4 ? src_n : 4;
       // copy up to three continuation bytes
       for (; len < max; len++) {
         if (((ch = src[len]) & 0xC0) != 0x80) {
@@ -121,7 +124,7 @@ bool Utf8::parse(Chars chars, Chars *remaining) NOTHROW {
   } while (false);
 
   if (remaining) {
-    *remaining = chars.view(len, srcn);
+    *remaining = chars.view(len, src_n);
   }
   // replacement character is \uFFFD
   const seq replacement = {"\xEF\xBF\xBD"};

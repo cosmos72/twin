@@ -113,6 +113,7 @@ private:
   void SetColors(tcolor col);
   unsigned long ColorToPixel(trgb rgb);
   bool FontIsDualWidth(const XFontStruct *info);
+  bool InitFontMap();
 #if HW_X_DRIVER == HW_X11
   char *AutodetectFont(const char *family, udat fontwidth, udat fontheight);
   void DrawString16(dat x, dat y, tcolor col, const XChar2b *str, int len);
@@ -122,10 +123,12 @@ private:
                             Chars fontname);
   static void CopyColor(trgb rgb, unsigned long pixel, XftColor *dst);
   void DrawCells(dat x, dat y, tcolor col, const tcell *cells, udat len);
-  XftFont *FontForRune(trune r) const;
-  bool InitFontMap();
-  void UpdateFontMap(unsigned font_index);
-  void UpdateFontMap(unsigned font_index, const FcCharSet *charset);
+  XftFont *FindOrLoadFontForRune(trune r, byte font_width);
+  XftFont *LoadFontForRune(trune r, byte font_width);
+  XftFont *TryLoadFont(FcPattern *pattern, FcPattern *fontset_i);
+  void LogFont(XftFont *font) const;
+  void UpdateFontMap(unsigned font_index, byte font_width);
+  void UpdateFontMap(unsigned font_index, byte font_width, const FcCharSet *charset);
   void QuitFontMap();
 #endif
   void DrawCell(dat x, dat y, tcolor col, tcell cell);

@@ -57,22 +57,30 @@ TW_ATTR_HIDDEN void xft_driver::DrawCells(dat x, dat y, tcolor col, const tcell 
    * previous character "underneath" the new one. Solution: first draw a rectangle using
    * background color, then draw the text on top of it using foreground color.
    */
-  int startx = (x - this->xhw_startx) * this->xwfont;
-  const int starty = (y - this->xhw_starty) * this->xhfont;
+  const int start_x = (x - this->xhw_startx) * this->xwfont;
+  const int start_y = (y - this->xhw_starty) * this->xhfont;
+  int offset_x = 0;
   XftFont *font0 = this->xtfonts[0];
   XftFont *font = font0;
 
-  XftDrawRect(this->xtdraw, this->xtbg, startx, starty, len * this->xwfont, this->xhfont);
+  XftDrawRect(this->xtdraw, this->xtbg, start_x, start_y, len * this->xwfont, this->xhfont);
 
-  unsigned rune_n = 0;
+  // some font glyphs, including '_' in Dejavu Sans Mono,
+  // slightly bleed outside expected bounding box => clip them
+  const XRectangle whole_rectangle = {0, 0, (unsigned short)(len * this->xwfont),
+                                      (unsigned short)this->xhfont};
+  XftDrawSetClipRectangles(this->xtdraw, start_x, start_y, &whole_rectangle, 1);
+
+  unsigned runes_n = 0;
+  int runes_width = 0; // total cell width of runes in runes_buf[]
   // enough space for TW_SMALLBUFF runes,
   // plus by two extra slots for drawing replacement characters for wide runes
-  FcChar32 buf[TW_SMALLBUFF + 2];
+  FcChar32 runes_buf[TW_SMALLBUFF + 2];
 
-  for (int i = 0; i < len; ++i) {
+  for (unsigned i = 0; i < len; ++i) {
     trune r = TRUNE(cells[i]);
     enum CLIP_LR { CLIP_NONE, CLIP_LEFT, CLIP_RIGHT } clip_lr = CLIP_NONE;
-    bool wide = false;
+    byte rune_width = 1;
 
     if (trune_is_wide(r)) {
       trune s, r32 = trune_wide_to_utf32(r);
@@ -80,8 +88,8 @@ TW_ATTR_HIDDEN void xft_driver::DrawCells(dat x, dat y, tcolor col, const tcell 
       if (wide_left && i + 1 < len &&                     //
           trune_is_wide_right(s = TRUNE(cells[i + 1])) && //
           r32 == trune_wide_to_utf32(s)) {
-        // good, we are drawing both halves of a wide rune: skip the right half
-        wide = true;
+        // good, we are drawing both halves of a wide rune: skip the right half in cells[i+1]
+        rune_width = 2;
         i++;
       } else {
         // use clipping to draw only half of a wide rune
@@ -91,7 +99,7 @@ TW_ATTR_HIDDEN void xft_driver::DrawCells(dat x, dat y, tcolor col, const tcell 
     }
     // choose the font for drawing rune r
     XftFont *rfont = NULL;
-    if ((r < ' ' || r > '~') && !(rfont = FontForRune(r))) {
+    if ((r < ' ' || r > '~') && !(rfont = FindOrLoadFontForRune(r, rune_width))) {
       // no available font contains rune, so draw replacement character instead
       r = 0xFFFD;
       clip_lr = CLIP_NONE;
@@ -100,43 +108,51 @@ TW_ATTR_HIDDEN void xft_driver::DrawCells(dat x, dat y, tcolor col, const tcell 
       rfont = font0;
     }
     // flush buffer if full, before appending more runes */
-    if (rune_n >= TW_SMALLBUFF || font != rfont || clip_lr != CLIP_NONE) {
-      XftDrawString32(this->xtdraw, this->xtfg, font, startx, starty + font->ascent, buf, rune_n);
-      startx += rune_n * this->xwfont;
+    if (runes_n >= TW_SMALLBUFF || font != rfont || clip_lr != CLIP_NONE) {
+      if (runes_n != 0) {
+        XftDrawString32(this->xtdraw, this->xtfg, font, start_x + offset_x, //
+                        start_y + font->ascent, runes_buf, runes_n);
+        offset_x += runes_width * this->xwfont;
+        runes_n = 0;
+      }
       font = rfont;
-      rune_n = 0;
+      runes_width = 0;
     }
 
     if (clip_lr == CLIP_NONE) {
-      buf[rune_n++] = r;
+      runes_width += rune_width;
+      runes_buf[runes_n++] = r;
       // some fonts claim to contain wide glyphs while the font itself is NOT wide,
       // or we may be drawing a replacement character:
       // in both cases, draw a space after the rune
-      if (wide && rfont->max_advance_width < 2 * this->xwfont) {
-        buf[rune_n++] = ' ';
+      if (rune_width > 1 && rfont->max_advance_width < rune_width * this->xwfont) {
+        runes_buf[runes_n++] = ' ';
       }
       continue;
     }
 
     // use clipping to draw only half of a wide rune
     //
-    // Note: we could draw out-of-order, i.e. execute the snippet below without flushing buf,
-    // as long as we append a single space to buf IF there are more characters to draw
-    // and IF font == font0
+    // Note: we could draw out-of-order, i.e. execute the snippet below without flushing runes_buf,
+    // as long as we append a single space to runes_buf
+    // IF there are more characters to draw and IF font == font0
 
-    const int drawx = startx + rune_n * this->xwfont;
-    const XRectangle rectangle = {0, 0, (unsigned short)this->xwfont, (unsigned short)this->xhfont};
-    XftDrawSetClipRectangles(this->xtdraw, drawx, starty, &rectangle, 1);
+    const XRectangle clip_rectangle = {0, 0, (unsigned short)this->xwfont,
+                                       (unsigned short)this->xhfont};
+    XftDrawSetClipRectangles(this->xtdraw, start_x + offset_x, start_y, &clip_rectangle, 1);
     const FcChar32 ch = r;
     XftDrawString32(this->xtdraw, this->xtfg, font,
-                    drawx - (clip_lr == CLIP_RIGHT ? this->xwfont : 0), //
-                    starty + font->ascent, &ch, 1);
-    XftDrawSetClip(this->xtdraw, None);
+                    start_x + offset_x - (clip_lr == CLIP_RIGHT ? this->xwfont : 0), //
+                    start_y + font->ascent, &ch, 1);
+    XftDrawSetClipRectangles(this->xtdraw, start_x, start_y, &whole_rectangle, 1);
+    offset_x += this->xwfont;
   }
 
-  if (rune_n) {
-    XftDrawString32(this->xtdraw, this->xtfg, font, startx, starty + font->ascent, buf, rune_n);
+  if (runes_n) {
+    XftDrawString32(this->xtdraw, this->xtfg, font, start_x + offset_x, //
+                    start_y + font->ascent, runes_buf, runes_n);
   }
+  XftDrawSetClip(this->xtdraw, None);
 }
 
 #include "hw_x/util.h"
@@ -259,7 +275,8 @@ static FcPattern *xft_CreateFcPattern(int fontheight) {
   FcPatternAddBool(pattern, FC_OUTLINE, FcTrue);
   FcPatternAddBool(pattern, FC_SCALABLE, FcTrue);
   FcPatternAddInteger(pattern, FC_SPACING, FC_MONO);
-  FcPatternAddDouble(pattern, FC_PIXEL_SIZE, fontheight * 5 / 6);
+  // fractional part is intentionally zero
+  FcPatternAddDouble(pattern, FC_PIXEL_SIZE, double(fontheight * 5 / 6));
   FcPatternAddInteger(pattern, FC_SLANT, FC_SLANT_ROMAN);
   // FcPatternAddInteger(pattern, FC_WEIGHT, FC_WEIGHT_REGULAR);
 
@@ -314,42 +331,45 @@ TW_ATTR_HIDDEN XftFont *xft_driver::AutodetectFont(const char *family_or_path, u
 
   log(INFO) << "      found " << fontset->nfont << " monospace fonts: ";
   for (int i = 0; i < fontset->nfont; ++i) {
-    XftFont *font;
-    FcPattern *pattern_i = fontset->fonts[i];
-    FcChar8 *fc_family_i, *fc_file_i;
-    if (FcPatternGetString(pattern_i, FC_FAMILY, 0, &fc_family_i) != FcResultMatch) {
+    FcPattern *fontset_i = fontset->fonts[i];
+    FcChar8 *fc_family_i;
+    if (FcPatternGetString(fontset_i, FC_FAMILY, 0, &fc_family_i) != FcResultMatch) {
       fc_family_i = NULL;
     }
-    if (FcPatternGetString(pattern_i, FC_FILE, 0, &fc_file_i) != FcResultMatch) {
+    Chars family_i = Chars::from_c((const char *)fc_family_i);
+    log(INFO) << Chars(", ", i == 0 ? 0 : 2) << family_i;
+
+    // try to preload font "Noto Color Emoji" because listing which runes are emojis
+    // is laborious
+    if (family_i == Chars("Noto Color Emoji")) {
+      this->xtfonts[1] = TryLoadFont(pattern, fontset_i);
+      log(INFO) << " [+]";
+      continue;
+    }
+    FcChar8 *fc_file_i;
+    if (FcPatternGetString(fontset_i, FC_FILE, 0, &fc_file_i) != FcResultMatch) {
       fc_file_i = NULL;
     }
     Chars file_i = Chars::from_c((const char *)fc_file_i);
-    Chars family_i = Chars::from_c((const char *)fc_family_i);
-    int weight;
-    if (FcPatternGetInteger(pattern_i, FC_WEIGHT, 0, &weight) != FcResultMatch ||
-        weight < FC_WEIGHT_LIGHT || weight > FC_WEIGHT_BOLD) {
-      continue;
-    }
-    log(INFO) << Chars(", ", i == 0 ? 0 : 2) << family_i;
-
     if (bool(search_path)     ? file_i.contains(search_path)
         : bool(search_family) ? family_i.contains(search_family)
                               : true) {
-      /* ok, font matches requested text */
+      // ok, font matches requested text
     } else {
-      log(INFO) << " [x]";
+      log(INFO) << " [-]";
+      continue;
+    }
+    int weight;
+    if (FcPatternGetInteger(fontset_i, FC_WEIGHT, 0, &weight) != FcResultMatch ||
+        weight < FC_WEIGHT_LIGHT || weight > FC_WEIGHT_BOLD) {
+      log(INFO) << " [-]";
       continue;
     }
 
-    FcPattern *prepared = FcFontRenderPrepare(NULL, pattern, pattern_i);
-    if (!prepared) {
-      log(INFO) << " [-]";
-    } else if (!(font = XftFontOpenPattern(this->xdisplay, prepared))) {
-      log(INFO) << " [-]";
-      FcPatternDestroy(pattern_i);
+    XftFont *font = TryLoadFont(pattern, fontset_i);
+    if (!font) {
+      log(INFO) << " [x]";
     } else {
-      /* XftFontOpenPattern() takes ownership of the FcPattern argument: */
-      /* cannot touch duplicated pattern_i anymore */
       ldat score = CalcFontScore(fontwidth, fontheight, weight, font, family_i);
       log(INFO) << " [" << score << "]";
       if (!best_font || score > best_score) {
@@ -366,40 +386,80 @@ TW_ATTR_HIDDEN XftFont *xft_driver::AutodetectFont(const char *family_or_path, u
   return best_font;
 }
 
+TW_ATTR_HIDDEN XftFont *xft_driver::TryLoadFont(FcPattern *pattern, FcPattern *fontset_i) {
+  // TODO: add width argument and if does not match max_advance_width of opened font,
+  // then close and reopen it slightly rescaled with
+  // an FcMatrix(width/max_advance_width, 0, 0, width/max_advance_width)
+  // i.e. keeping the aspect ratio
+  FcPattern *prepared = FcFontRenderPrepare(NULL, pattern, fontset_i);
+  if (!prepared) {
+    return NULL;
+  }
+  // if successful, XftFontOpenPattern() takes ownership of the FcPattern argument:
+  // cannot touch prepared anymore
+  XftFont *font = XftFontOpenPattern(this->xdisplay, prepared);
+  if (!font) {
+    FcPatternDestroy(prepared);
+  }
+  return font;
+}
+
 TW_ATTR_HIDDEN bool xft_driver::LoadFont(const char *family_or_path, udat fontwidth,
                                          udat fontheight) {
   XftFont *font = AutodetectFont(family_or_path, fontwidth, fontheight);
   if (!font) {
     font = XftFontOpenName(this->xdisplay, DefaultScreen(this->xdisplay), "Mono");
+    if (!font) {
+      return false;
+    }
   }
+  this->xtfonts[0] = font;
+  this->xtfont_n = this->xtfonts[1] ? 2 : 1; /* can contain preloaded font "Noto Color Emoji" */
+  this->xwfont = font->max_advance_width;
+  this->xhfont = font->height;
+  this->xupfont = font->ascent;
+  this->xwidth = this->xwfont * (hw->X = GetDisplayWidth());
+  this->xheight = this->xhfont * (hw->Y = GetDisplayHeight());
 
-  if (font) {
-    this->xtfont_n = 1;
-    this->xtfonts[0] = font;
-    this->xwidth = (this->xwfont = font->max_advance_width) * (hw->X = GetDisplayWidth());
-    this->xhfont = (this->xupfont = font->ascent) + font->descent;
-    this->xheight = this->xhfont * (hw->Y = GetDisplayHeight());
+  for (unsigned i = 0; i < this->xtfont_n; ++i) {
+    const byte font_width = i ? 2 : 1;
+    UpdateFontMap(i, font_width);
 
-    FcPattern *pattern = font->pattern;
-    FcChar8 *fc_fullname;
-    Chars fullname;
-    if (FcPatternGetString(pattern, FC_FULLNAME, 0, &fc_fullname) == FcResultMatch) {
-      fullname = Chars::from_c((const char *)fc_fullname);
-    }
-    FcChar8 *fc_file;
-    Chars file;
-    if (FcPatternGetString(pattern, FC_FILE, 0, &fc_file) == FcResultMatch) {
-      file = Chars::from_c((const char *)fc_file);
-    }
-    double pixelsize;
-    if (FcPatternGetDouble(pattern, FC_PIXEL_SIZE, 0, &pixelsize) != FcResultMatch) {
-      pixelsize = 0.0 / 0.0;
-    }
-    log(INFO) << "      selected " << this->xwfont << "x" << this->xhfont //
-              << " font `" << fullname << "' pixelsize " << pixelsize     //
-              << (bool(file) ? Chars(" file ") : Chars()) << file << "\n";
+    LogFont(this->xtfonts[i]);
   }
-  return font != NULL;
+  return true;
+}
+
+TW_ATTR_HIDDEN void xft_driver::LogFont(XftFont *font) const {
+  if (!font) {
+    return;
+  }
+  FcPattern *pattern = font->pattern;
+  FcChar8 *fc_fullname;
+  Chars fullname;
+  if (FcPatternGetString(pattern, FC_FULLNAME, 0, &fc_fullname) == FcResultMatch) {
+    fullname = Chars::from_c((const char *)fc_fullname);
+  }
+  FcChar8 *fc_file;
+  Chars file;
+  if (FcPatternGetString(pattern, FC_FILE, 0, &fc_file) == FcResultMatch) {
+    file = Chars::from_c((const char *)fc_file);
+  }
+  double pixelsize;
+  if (FcPatternGetDouble(pattern, FC_PIXEL_SIZE, 0, &pixelsize) != FcResultMatch) {
+    pixelsize = 0.0 / 0.0;
+  }
+  log(INFO) << "      selected " << font->max_advance_width << "x" << font->height //
+            << " font `" << fullname << "' pixelsize " << pixelsize                //
+            << (bool(file) ? Chars(" file ") : Chars()) << file << "\n";
+}
+
+TW_ATTR_HIDDEN XftFont *xft_driver::LoadFontForRune(trune r, byte font_width) {
+  if (this->xtfont_n == N_OF(this->xtfonts)) {
+    return NULL;
+  }
+  // XftFont *font0 = this->xtfonts[0];
+  return NULL;
 }
 
 TW_ATTR_HIDDEN bool xft_driver::AllocColor(Visual *visual, Colormap colormap, XColor *color,
@@ -451,40 +511,38 @@ TW_ATTR_HIDDEN void xft_driver::DrawSome(dat x, dat y, ldat len) {
   }
   const tcell *V = Video + x + y * (ldat)DisplayWidth;
   const tcell *oV = OldVideo + x + y * (ldat)DisplayWidth;
-  udat rune_n = 0;
+  udat runes_n = 0;
 
   for (; len; x++, V++, oV++, len--) {
     const tcolor col = TCOLOR(*V);
-    if (rune_n && (col != this->xcol || (ValidOldVideo && *V == *oV))) {
-      DrawCells(x - rune_n, y, this->xcol, V - rune_n, rune_n);
-      rune_n = 0;
+    if (runes_n && (col != this->xcol || (ValidOldVideo && *V == *oV))) {
+      DrawCells(x - runes_n, y, this->xcol, V - runes_n, runes_n);
+      runes_n = 0;
     }
     if (!ValidOldVideo || *V != *oV) {
-      if (!rune_n) {
+      if (!runes_n) {
         this->xcol = col;
       }
-      rune_n++;
+      runes_n++;
     }
   }
-  if (rune_n) {
-    DrawCells(x - rune_n, y, this->xcol, V - rune_n, rune_n);
+  if (runes_n) {
+    DrawCells(x - runes_n, y, this->xcol, V - runes_n, runes_n);
   }
 }
 
-TW_ATTR_HIDDEN XftFont *xft_driver::FontForRune(trune r) const {
+TW_ATTR_HIDDEN XftFont *xft_driver::FindOrLoadFontForRune(trune r, byte font_width) {
   if (xtfontmap) {
     const byte *res = xtfontmap->find(r);
     if (res) {
       const byte font_index = *res;
       if (font_index < N_OF(xtfonts)) {
-        XftFont *font = xtfonts[font_index];
-        if (font) {
-          return font;
-        }
+        return xtfonts[font_index];
       }
     }
+    return LoadFontForRune(r, font_width);
   }
-  return xtfonts[0];
+  return NULL;
 }
 
 TW_ATTR_HIDDEN bool xft_driver::InitFontMap() {
@@ -496,15 +554,16 @@ TW_ATTR_HIDDEN bool xft_driver::InitFontMap() {
   return false;
 }
 
-TW_ATTR_HIDDEN void xft_driver::UpdateFontMap(unsigned font_index) {
+TW_ATTR_HIDDEN void xft_driver::UpdateFontMap(unsigned font_index, byte font_width) {
   XftFont *font = this->xtfonts[font_index];
   const FcCharSet *charset;
   if (font && (charset = font->charset)) {
-    UpdateFontMap(font_index, charset);
+    UpdateFontMap(font_index, font_width, charset);
   }
 }
 
-TW_ATTR_HIDDEN void xft_driver::UpdateFontMap(unsigned font_index, const FcCharSet *charset) {
+TW_ATTR_HIDDEN void xft_driver::UpdateFontMap(unsigned font_index, byte font_width,
+                                              const FcCharSet *charset) {
   FcChar32 map[FC_CHARSET_MAP_SIZE];
   FcChar32 next;
   FcChar32 page = FcCharSetFirstPage(charset, map, &next);
@@ -514,7 +573,10 @@ TW_ATTR_HIDDEN void xft_driver::UpdateFontMap(unsigned font_index, const FcCharS
       for (unsigned j = 0; bits && j < 32; ++j) {
         if (bits & 1) {
           const trune r = page + i * 32 + j;
-          xtfontmap->try_emplace(r, font_index);
+          // only accept trunes that have a display_width equal to font_width
+          if (Tutf_codepoint_display_width(r) == font_width) {
+            xtfontmap->try_emplace(r, font_index);
+          }
         }
         bits >>= 1;
       }

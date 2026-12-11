@@ -112,7 +112,11 @@ TW_ATTR_HIDDEN bool x11_driver::FontIsDualWidth(const XFontStruct *info) {
   return true;
 }
 
-/* if font is monospaced, return its score. otherwise return MINLDAT */
+TW_ATTR_HIDDEN bool x11_driver::InitFontMap() {
+  return true; // nothing to do
+}
+
+// if font is monospaced return its score. otherwise return MINLDAT
 TW_ATTR_HIDDEN ldat x11_driver::MonospaceFontScore(const XFontStruct *info, udat fontwidth,
                                                    udat fontheight, ldat best_score) {
   ldat score = TW_MINLDAT, width = info->min_bounds.width,
@@ -126,7 +130,7 @@ TW_ATTR_HIDDEN ldat x11_driver::MonospaceFontScore(const XFontStruct *info, udat
   return score;
 }
 
-/* return name of selected font in allocated (char *) */
+// return name of selected font in allocated (char *)
 TW_ATTR_HIDDEN char *x11_driver::AutodetectFont(const char *family, udat fontwidth,
                                                 udat fontheight) {
   struct {
