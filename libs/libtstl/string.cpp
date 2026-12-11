@@ -8,6 +8,8 @@
  */
 #include "stl/string.h"
 
+#include <Tw/trune.h> /* trune*wide*() */
+
 #include <cstdarg>
 
 bool String::make_c_str() NOTHROW {
@@ -22,7 +24,13 @@ bool String::append(View<trune> runes) NOTHROW {
   const size_t oldsize = size();
   bool ok = true;
   for (size_t i = 0, n = runes.size(); ok && i < n; i++) {
-    ok = append(Utf8(runes[i]));
+    trune r = runes[i];
+    if (trune_is_wide_right(r)) {
+      // deduplicate wide runes: they usually appear as left+right pairs
+      continue;
+    }
+    // Utf8(trune) correctly handles trunes tagged as wide-left
+    ok = append(Utf8(r));
   }
   if (!ok) {
     resize(oldsize);

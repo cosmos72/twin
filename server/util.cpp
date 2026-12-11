@@ -351,6 +351,20 @@ public:
     return flush() && SelectionAppendRune(rune);
   }
 
+  bool cells(const tcell *cells, size_t n) {
+    bool ok = true;
+    for (; ok && n != 0; ++cells, --n) {
+      const trune r = TRUNE(*cells);
+      if (trune_is_wide_right(r)) {
+        // deduplicate wide runes: they usually appear as left+right pairs
+        continue;
+      }
+      // method rune() already handles trunes tagged wide-left
+      ok = rune(r);
+    }
+    return ok;
+  }
+
   bool nl() {
     const uldat n = spaces;
     spaces = 0;
@@ -379,7 +393,7 @@ private:
 };
 
 bool SetSelectionFromWindow(Twindow w) {
-  ldat y, slen, i;
+  ldat y, slen;
   bool ok = true, w_useC = W_USE(w, USECONTENTS);
 
   if (!(w->State & WINDOW_DO_SEL)) {
@@ -445,8 +459,9 @@ bool SetSelectionFromWindow(Twindow w) {
       }
       cells += w->XstSel;
       ok = SelectionStore(SEL_UTF8MAGIC, Chars(), Chars());
-      for (i = slen; ok && i-- > 0; cells++) {
-        ok = appender.rune(TRUNE(*cells));
+      if (ok) {
+        ok = appender.cells(cells, slen);
+        cells += slen;
       }
       if (!ok) {
         break;
@@ -461,8 +476,9 @@ bool SetSelectionFromWindow(Twindow w) {
         if (cells >= w->USE.C.TtyData->Split) {
           cells -= w->USE.C.TtyData->Split - w->USE.C.Contents;
         }
-        for (i = slen; ok && i-- > 0; cells++) {
-          ok = appender.rune(TRUNE(*cells));
+        if (ok) {
+          ok = appender.cells(cells, slen);
+          cells += slen;
         }
       }
       if (!ok) {
@@ -474,8 +490,10 @@ bool SetSelectionFromWindow(Twindow w) {
           cells -= w->USE.C.TtyData->Split - w->USE.C.Contents;
         }
         appender.nl();
-        for (i = slen = w->XendSel + 1; ok && i-- > 0; cells++) {
-          ok = appender.rune(TRUNE(*cells));
+        if (ok) {
+          slen = w->XendSel + 1;
+          ok = appender.cells(cells, slen);
+          cells += slen;
         }
       }
       if (ok) {

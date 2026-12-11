@@ -1,6 +1,13 @@
 #ifndef TW_TRUNE_H
 #define TW_TRUNE_H
 
+#include <Tw/autoconf.h> /* TW_HAVE_STDINT_H */
+#include <Tw/compiler.h> /* TW_INLINE */
+
+#ifdef TW_HAVE_STDINT_H
+#include <stdint.h> /* uint32_t, UINT32_MAX */
+#endif
+
 #if defined(UINT32_MAX) || defined(uint32_t)
 typedef uint32_t trune;
 #else
@@ -47,10 +54,9 @@ TW_INLINE trune trune_to_wide_right(trune rune) {
 TW_INLINE trune trune_wide_to_utf32(trune rune) {
   return (rune - 0x10000) & ~0xFFFC0000;
 }
-TW_INLINE byte trune_display_width(trune rune) {
+TW_INLINE unsigned char trune_display_width(trune rune) {
   if (rune < 0x110000) {
-    /* runes in 0x110000 ... 0x17ffff are not used */
-    return (byte)(rune >= 32);
+    return (unsigned char)(rune >= 32);
   }
   return 2;
 }

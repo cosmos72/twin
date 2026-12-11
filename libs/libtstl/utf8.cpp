@@ -8,35 +8,44 @@
  */
 #include "stl/utf8.h"
 #include "stl/chars.h"
+
 #include <Tw/autoconf.h> /* for TW_HAVE* macros */
+#include <Tw/trune.h>    /* TRUNE_MAX, trune*wide*() */
 
 #ifdef TW_HAVE_ARPA_INET_H
 #include <arpa/inet.h> // htonl()
 #endif
 
 // convert Unicode codepoint 'rune' from UTF-32 to UTF-8
+// also accepts wide-tagged runes in the range 0x110000 ... 0x18ffff
 Utf8::seq Utf8::from_rune(trune rune) NOTHROW {
   // replacement character is \uFFFD
   const seq replacement = {"\xEF\xBF\xBD"};
   seq x = {};
-  if (rune <= 0x7F) {
-    x.b[0] = (char)rune;
-  } else if (rune <= 0x07FF) {
-    x.b[0] = 0xC0 | (rune >> 6);
-    x.b[1] = 0x80 | (rune & 0x3F);
-  } else if (rune <= 0xFFFF) {
-    if (rune == 0xFFFE || rune == 0xFFFF || (rune >= 0xD800 && rune <= 0xDFFF)) {
-      x.val = replacement.val;
-    } else {
-      x.b[0] = 0xE0 | (rune >> 12);
-      x.b[1] = 0x80 | ((rune >> 6) & 0x3F);
-      x.b[2] = 0x80 | (rune & 0x3F);
+  if (rune < TRUNE_MAX + 1) {
+    if (trune_is_wide(rune)) {
+      // remove wide tag from rune, because it clobbers conversion to UTF-8
+      rune = trune_wide_to_utf32(rune);
     }
-  } else if (rune <= 0x10FFFF) {
-    x.b[0] = 0xF0 | (rune >> 18);
-    x.b[1] = 0x80 | ((rune >> 12) & 0x3F);
-    x.b[2] = 0x80 | ((rune >> 6) & 0x3F);
-    x.b[3] = 0x80 | (rune & 0x3F);
+    if (rune <= 0x7F) {
+      x.b[0] = (char)rune;
+    } else if (rune <= 0x07FF) {
+      x.b[0] = 0xC0 | (rune >> 6);
+      x.b[1] = 0x80 | (rune & 0x3F);
+    } else if (rune <= 0xFFFF) {
+      if (rune == 0xFFFE || rune == 0xFFFF || (rune >= 0xD800 && rune <= 0xDFFF)) {
+        x.val = replacement.val;
+      } else {
+        x.b[0] = 0xE0 | (rune >> 12);
+        x.b[1] = 0x80 | ((rune >> 6) & 0x3F);
+        x.b[2] = 0x80 | (rune & 0x3F);
+      }
+    } else {
+      x.b[0] = 0xF0 | (rune >> 18);
+      x.b[1] = 0x80 | ((rune >> 12) & 0x3F);
+      x.b[2] = 0x80 | ((rune >> 6) & 0x3F);
+      x.b[3] = 0x80 | (rune & 0x3F);
+    }
   } else {
     x.val = replacement.val;
   }
