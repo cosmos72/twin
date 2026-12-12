@@ -100,7 +100,8 @@ byte xft_render::DrawRune(trune r, trune next_r, const XRectangle &whole_rectang
     font = font0;
   }
   if (clip_lr == CLIP_NONE) {
-    const XftCharFontSpec c = {font, (FcChar32)r, (short)x_, (short)(y0_ + font->ascent)};
+    const XftCharFontSpec c = {font, (FcChar32)r, (short)x_,
+                               (short)(y0_ + font->ascent + (driver_.xhfont - font->height) / 2)};
     // position of trune r and subsequent ones is correct even if trune r is wide
     // and font is narrow, which may happen if an appropriate font was not found
     chars_[chars_n_++] = c;
@@ -118,7 +119,7 @@ byte xft_render::DrawRune(trune r, trune next_r, const XRectangle &whole_rectang
   const FcChar32 ch = r;
   XftDrawString32(driver_.xtdraw, driver_.xtfg, font,
                   x_ - (clip_lr == CLIP_RIGHT ? driver_.xwfont : 0), //
-                  y0_ + font->ascent, &ch, 1);
+                  y0_ + font->ascent + (driver_.xhfont - font->height) / 2, &ch, 1);
   XftDrawSetClipRectangles(driver_.xtdraw, x0_, y0_, &whole_rectangle, 1);
   return Advance(rune_width);
 }

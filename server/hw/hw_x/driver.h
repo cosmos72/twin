@@ -155,8 +155,10 @@ private:
   XftFont *FindOrLoadFontForRune(trune r, byte rune_width);
   XftFont *LoadFontForRune(trune r, byte rune_width);
   XftFont *TryLoadFont(FcPattern *pattern, FcPattern *fontset_i);
+  XftFont *RescaleFont(XftFont *font, float rescale) const;
+  float AcceptFontOrShouldRescale(XftFont *font, byte rune_width) const;
   static void LogFont(XftFont *font);
-  static FcPattern *CreateFcPatternForRunes(int fontheight, TRunes runes);
+  FcPattern *CreateFcPatternForRunes(TRunes runes) const;
   static FcFontSet *CreateFcFontSet(FcPattern *pattern);
 
   void UpdateFontMap(byte font_index, byte font_width);
@@ -237,6 +239,7 @@ private:
 
   typedef Hashmap<trune, byte> TxFontMap;
 
+  double xpixelsize;
   XftDraw *xtdraw;
   XftColor *xtfg; // current Xft foreground color
   XftColor *xtbg; // current Xft background color

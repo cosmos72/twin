@@ -35,6 +35,8 @@
 #include <X11/keysym.h>
 // #include <X11/Xmd.h> /* CARD32 */
 
+#include <cmath> // sqrtf()
+
 TW_ATTR_HIDDEN void xft_driver::CopyColor(trgb rgb, unsigned long pixel, XftColor *dst) {
   dst->pixel = pixel;
   dst->color.red = 257 * (udat)TRED(rgb);
@@ -136,7 +138,7 @@ TW_ATTR_HIDDEN ldat xft_driver::CalcFontScore(udat fontwidth, udat fontheight, i
   return score;
 }
 
-FcPattern *xft_driver::CreateFcPatternForRunes(int fontheight, TRunes runes) {
+FcPattern *xft_driver::CreateFcPatternForRunes(TRunes runes) const {
   FcPattern *pattern = FcPatternCreate();
   if (!pattern) {
     return NULL;
@@ -153,8 +155,7 @@ FcPattern *xft_driver::CreateFcPatternForRunes(int fontheight, TRunes runes) {
   FcPatternAddBool(pattern, FC_OUTLINE, FcTrue);
   FcPatternAddBool(pattern, FC_SCALABLE, FcTrue);
   FcPatternAddInteger(pattern, FC_SPACING, FC_MONO);
-  // fractional part is intentionally zero
-  FcPatternAddDouble(pattern, FC_PIXEL_SIZE, double(fontheight * 5 / 6));
+  FcPatternAddDouble(pattern, FC_PIXEL_SIZE, this->xpixelsize);
   FcPatternAddInteger(pattern, FC_SLANT, FC_SLANT_ROMAN);
   FcPatternAddInteger(pattern, FC_WEIGHT, FC_WEIGHT_REGULAR);
 
@@ -199,7 +200,7 @@ TW_ATTR_HIDDEN XftFont *xft_driver::AutodetectFont(const char *family_or_path, u
    */
   const trune font0_runes[] = {'A', 'z', '~'};
 
-  FcPattern *pattern = CreateFcPatternForRunes(fontheight, TRunes(font0_runes, N_OF(font0_runes)));
+  FcPattern *pattern = CreateFcPatternForRunes(TRunes(font0_runes, N_OF(font0_runes)));
   if (!pattern) {
     return NULL;
   }
@@ -286,6 +287,9 @@ TW_ATTR_HIDDEN XftFont *xft_driver::TryLoadFont(FcPattern *pattern, FcPattern *f
 
 TW_ATTR_HIDDEN bool xft_driver::LoadInitialFonts(const char *family_or_path, udat fontwidth,
                                                  udat fontheight) {
+  // fractional part is intentionally zero
+  this->xpixelsize = fontheight * 5 / 6;
+
   XftFont *font = AutodetectFont(family_or_path, fontwidth, fontheight);
   if (!font) {
     font = XftFontOpenName(this->xdisplay, DefaultScreen(this->xdisplay), "Mono");
@@ -318,7 +322,7 @@ TW_ATTR_HIDDEN XftFont *xft_driver::LoadFontForRune(trune r, byte rune_width) {
     // there's no map where to store the runes contained in a new font
     return NULL;
   }
-  FcPattern *pattern = CreateFcPatternForRunes(this->xhfont, TRunes(&r, 1));
+  FcPattern *pattern = CreateFcPatternForRunes(TRunes(&r, 1));
   if (!pattern) {
     return NULL;
   }
@@ -340,17 +344,21 @@ TW_ATTR_HIDDEN XftFont *xft_driver::LoadFontForRune(trune r, byte rune_width) {
       continue;
     }
     font = TryLoadFont(pattern, fontset_i);
+    bool first_try = true;
+  again:
     if (!font) {
       continue;
     }
-    const float ratio_x = font->max_advance_width / float(this->xwfont * rune_width);
-    const float ratio_y = font->height / float(this->xhfont);
-    // some CJK fonts have very large max_advance_width and height, be very tolerant with it
-    const float max_ratio_x = rune_width * 1.25f;
-    const float max_ratio_y = 0.8f + rune_width * 0.25f;
-    if (ratio_x >= 0.90f && ratio_x <= max_ratio_x && ratio_y >= 0.90f && ratio_y <= max_ratio_y) {
-      if (font->charset && FcCharSetHasChar(font->charset, (FcChar32)r) == FcTrue) {
-        break; // font looks ok
+    if (font->charset && FcCharSetHasChar(font->charset, (FcChar32)r) == FcTrue) {
+      const float rescale = AcceptFontOrShouldRescale(font, rune_width);
+      if (rescale >= 0.95f && rescale <= 1.05f) {
+        break; // accept font as-is
+      }
+      if (first_try && rescale > 0.0f) {
+        // rescale font and retry
+        font = RescaleFont(font, rescale);
+        first_try = false;
+        goto again;
       }
     }
     // trune is not present, or font is too large or too small
@@ -368,6 +376,43 @@ TW_ATTR_HIDDEN XftFont *xft_driver::LoadFontForRune(trune r, byte rune_width) {
   this->xtfonts[font_index] = font;
   UpdateFontMap(font_index, rune_width);
   LogFont(font);
+  return font;
+}
+
+float xft_driver::AcceptFontOrShouldRescale(XftFont *font, byte rune_width) const {
+
+  const float ratio_x = font->max_advance_width / float(this->xwfont * rune_width);
+  const float ratio_y = font->height / float(this->xhfont);
+  // some CJK fonts have very large max_advance_width and height, be very tolerant with it
+  const float max_ratio_x = rune_width * 1.25f;
+  const float max_ratio_y = 0.8f + rune_width * 0.25f;
+  if (ratio_x >= 0.90f && ratio_x <= max_ratio_x && ratio_y >= 0.90f && ratio_y <= max_ratio_y) {
+    return 1.0f; // font looks ok
+  }
+  if (ratio_x >= 0.5f && ratio_x <= 2.0f && ratio_y >= 0.50f && ratio_y <= 2.0f) {
+    const float ratio_aspect = ratio_x / ratio_y;
+    if (ratio_aspect >= 0.667f && ratio_aspect <= 1.5f) {
+      // tell caller to rescale font
+      return 1.0f / sqrtf(ratio_x * ratio_y);
+    }
+  }
+  // reject font
+  return 0.0f;
+}
+
+XftFont *xft_driver::RescaleFont(XftFont *font, float rescale) const {
+
+  FcPattern *pattern = FcPatternDuplicate(font->pattern);
+  XftFontClose(this->xdisplay, font);
+  if (!pattern) {
+    return NULL;
+  }
+  FcPatternDel(pattern, FC_PIXEL_SIZE);
+  FcPatternAddDouble(pattern, FC_PIXEL_SIZE, this->xpixelsize * rescale);
+  font = XftFontOpenPattern(this->xdisplay, pattern);
+  if (!font) {
+    FcPatternDestroy(pattern);
+  }
   return font;
 }
 
