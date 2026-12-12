@@ -78,8 +78,14 @@ byte xft_render::DrawRune(trune r, trune next_r, const XRectangle &whole_rectang
   // choose the font for drawing rune r
   XftFont *font = NULL;
   if ((r < ' ' || r > '~') && !(font = driver_.FindOrLoadFontForRune(r, rune_width))) {
-    // no available font contains rune, so draw replacement character instead
-    r = 0xFFFD;
+    // no available font contains rune, so draw either:
+    // 1. space if attempting to draw the right half of a wide rune
+    // 2. replacement character in other cases
+    if (clip_lr == CLIP_RIGHT) {
+      r = ' ';
+    } else {
+      r = 0xFFFD;
+    }
     clip_lr = CLIP_NONE;
   }
 
@@ -92,12 +98,14 @@ byte xft_render::DrawRune(trune r, trune next_r, const XRectangle &whole_rectang
     chars_[chars_n_++] = c;
     x_ += driver_.xwfont;
 
-    // some fonts may claim to contain wide glyphs while the font itself is NOT wide,
-    // or we may be drawing a replacement character:
-    // in both cases, draw a space after the rune
-    if (rune_width > 1 && font->max_advance_width < rune_width * driver_.xwfont) {
-      const XftCharFontSpec c2 = {font0, (FcChar32)' ', (short)x_, (short)(y0_ + font0->ascent)};
-      chars_[chars_n_++] = c2;
+    if (rune_width > 1) {
+      // some fonts may claim to contain wide glyphs while the font itself is NOT wide,
+      // or we may be drawing a replacement character:
+      // in both cases, draw a space after the rune
+      if (font->max_advance_width < rune_width * driver_.xwfont) {
+        const XftCharFontSpec c2 = {font0, (FcChar32)' ', (short)x_, (short)(y0_ + font0->ascent)};
+        chars_[chars_n_++] = c2;
+      }
       x_ += driver_.xwfont;
     }
     return rune_width;
