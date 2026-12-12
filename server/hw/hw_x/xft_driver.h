@@ -4,6 +4,7 @@
 #include <tstl/hashmap.h>
 
 #include <X11/Xft/Xft.h>
+#include <fontconfig/fontconfig.h>
 
 #define THIS "hw_xft"
 #define HW_X_DRIVER HW_XFT

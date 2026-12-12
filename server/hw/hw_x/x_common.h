@@ -217,7 +217,7 @@ TW_ATTR_HIDDEN bool XDRIVER::InitHW() {
                         SubstructureNotifyMask | KeyPressMask | ButtonPressMask |
                         ButtonReleaseMask | PointerMotionMask;
 
-      if (!InitFontMap() || !LoadFont(fontname, fontwidth, fontheight)) {
+      if (!InitFontMap() || !LoadInitialFonts(fontname, fontwidth, fontheight)) {
         break;
       }
 

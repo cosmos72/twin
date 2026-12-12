@@ -202,7 +202,8 @@ TW_ATTR_HIDDEN char *x11_driver::AutodetectFont(const char *family, udat fontwid
   return best;
 }
 
-TW_ATTR_HIDDEN bool x11_driver::LoadFont(const char *fontname, udat fontwidth, udat fontheight) {
+TW_ATTR_HIDDEN bool x11_driver::LoadInitialFonts(const char *fontname, udat fontwidth,
+                                                 udat fontheight) {
   char *alloc_fontname = AutodetectFont(fontname, fontwidth, fontheight);
   fontname = alloc_fontname;
   if (!fontname) {

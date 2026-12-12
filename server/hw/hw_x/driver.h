@@ -126,7 +126,7 @@ private:
   static ldat FontScoreOf(udat fontwidth, udat fontheight, ldat width, ldat height);
   ldat MonospaceFontScore(const XFontStruct *info, udat fontwidth, udat fontheight,
                           ldat best_score);
-  bool LoadFont(const char *fontname, udat fontwidth, udat fontheight);
+  bool LoadInitialFonts(const char *fontname, udat fontwidth, udat fontheight);
   static void Beep(Tdisplay hw);
   static void Configure(Tdisplay hw, udat resource, byte todefault, udat value);
   static void ConfigureKeyboard(Tdisplay hw, udat resource, byte todefault, udat value);
@@ -152,12 +152,15 @@ private:
                             Chars fontname);
   static void CopyColor(trgb rgb, unsigned long pixel, XftColor *dst);
   void DrawCells(dat x, dat y, tcolor col, const tcell *cells, ldat len);
-  XftFont *FindOrLoadFontForRune(trune r, byte font_width);
-  XftFont *LoadFontForRune(trune r, byte font_width);
+  XftFont *FindOrLoadFontForRune(trune r, byte rune_width);
+  XftFont *LoadFontForRune(trune r, byte rune_width);
   XftFont *TryLoadFont(FcPattern *pattern, FcPattern *fontset_i);
-  void LogFont(XftFont *font) const;
-  void UpdateFontMap(unsigned font_index, byte font_width);
-  void UpdateFontMap(unsigned font_index, byte font_width, const FcCharSet *charset);
+  static void LogFont(XftFont *font);
+  static FcPattern *CreateFcPatternForRunes(int fontheight, TRunes runes);
+  static FcFontSet *CreateFcFontSet(FcPattern *pattern);
+
+  void UpdateFontMap(byte font_index, byte font_width);
+  void UpdateFontMap(byte font_index, byte font_width, const FcCharSet *charset);
   void QuitFontMap();
 #endif
   void DrawCell(dat x, dat y, tcolor col, tcell cell);
@@ -238,7 +241,7 @@ private:
   XftColor *xtfg; // current Xft foreground color
   XftColor *xtbg; // current Xft background color
   XftColor foreground_buf, background_buf;
-  TxFontMap *xtfontmap; // map rune -> font index for drawing it
+  TxFontMap *xtfontmap; // map trune -> font index for drawing it
   unsigned xtfont_n;
   XftFont *xtfonts[256];
   XftColor *xtpalette[tpalette_n];

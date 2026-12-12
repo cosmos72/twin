@@ -75,6 +75,12 @@ byte xft_render::DrawRune(trune r, trune next_r, const XRectangle &whole_rectang
     }
     r = r32;
   }
+
+  if (r == ' ') {
+    // no need to actually draw spaces, just skip the correct amount of pixels
+    return Advance(rune_width);
+  }
+
   // choose the font for drawing rune r
   XftFont *font = NULL;
   if ((r < ' ' || r > '~') && !(font = driver_.FindOrLoadFontForRune(r, rune_width))) {
@@ -82,10 +88,10 @@ byte xft_render::DrawRune(trune r, trune next_r, const XRectangle &whole_rectang
     // 1. space if attempting to draw the right half of a wide rune
     // 2. replacement character in other cases
     if (clip_lr == CLIP_RIGHT) {
-      r = ' ';
-    } else {
-      r = 0xFFFD;
+      // no need to actually draw spaces, just skip the correct amount of pixels
+      return Advance(rune_width);
     }
+    r = 0xFFFD;
     clip_lr = CLIP_NONE;
   }
 
@@ -95,20 +101,10 @@ byte xft_render::DrawRune(trune r, trune next_r, const XRectangle &whole_rectang
   }
   if (clip_lr == CLIP_NONE) {
     const XftCharFontSpec c = {font, (FcChar32)r, (short)x_, (short)(y0_ + font->ascent)};
+    // position of trune r and subsequent ones is correct even if trune r is wide
+    // and font is narrow, which may happen if an appropriate font was not found
     chars_[chars_n_++] = c;
-    x_ += driver_.xwfont;
-
-    if (rune_width > 1) {
-      // some fonts may claim to contain wide glyphs while the font itself is NOT wide,
-      // or we may be drawing a replacement character:
-      // in both cases, draw a space after the rune
-      if (font->max_advance_width < rune_width * driver_.xwfont) {
-        const XftCharFontSpec c2 = {font0, (FcChar32)' ', (short)x_, (short)(y0_ + font0->ascent)};
-        chars_[chars_n_++] = c2;
-      }
-      x_ += driver_.xwfont;
-    }
-    return rune_width;
+    return Advance(rune_width);
   }
 
   // use clipping to draw only half of a wide rune
@@ -124,8 +120,11 @@ byte xft_render::DrawRune(trune r, trune next_r, const XRectangle &whole_rectang
                   x_ - (clip_lr == CLIP_RIGHT ? driver_.xwfont : 0), //
                   y0_ + font->ascent, &ch, 1);
   XftDrawSetClipRectangles(driver_.xtdraw, x0_, y0_, &whole_rectangle, 1);
-  x_ += driver_.xwfont;
+  return Advance(rune_width);
+}
 
+int xft_render::Advance(byte rune_width) {
+  x_ += driver_.xwfont * rune_width;
   return rune_width;
 }
 

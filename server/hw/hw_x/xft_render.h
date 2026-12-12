@@ -30,6 +30,8 @@ private:
   /// requires pre-setup and post-cleanup done by DrawCells()
   byte DrawRune(trune r, trune next_r, const XRectangle &whole_rectangle);
 
+  int Advance(byte rune_width);
+
   void Flush();
 
 private:
