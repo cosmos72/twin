@@ -509,7 +509,7 @@ static void HandleHilightAndSelection(Twidget W, udat Code, dat X, dat Y, byte I
       Tmsg NewMsg;
 
       // store selection owner
-      SelectionImport();
+      DoSelectionImport();
 
       if ((NewMsg = Smsg::Create(msg_selection, 0))) {
         event_any *event = &NewMsg->Event;

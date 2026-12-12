@@ -10,6 +10,13 @@
  *
  */
 
+#include "hw.h"     // HW_KBDAPPLIC
+#include "twin.h"   // KBD_SHIFT_FL
+#include "alloc.h"  // CopyMem()
+#include "common.h" // KeyboardEventCommon()
+
+#include "hw_private.h" // DisplayHeight, DisplayWidth
+
 /*
  * a user reported his system lacks DefaultRootWindow() ...
  */

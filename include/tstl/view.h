@@ -6,11 +6,11 @@
  * (at your option) any later version.
  *
  */
-#ifndef TWIN_STL_VIEW_H
-#define TWIN_STL_VIEW_H
+#ifndef TSTL_VIEW_H
+#define TSTL_VIEW_H
 
-#include "stl/fwd.h"
-#include "stl/mem.h"
+#include <tstl/fwd.h>
+#include <tstl/mem.h>
 
 #include <cstddef> // size_t
 #include <cassert>
@@ -157,4 +157,4 @@ template <class T> void swap(View<T> &left, View<T> &right) NOTHROW {
   left.swap(right);
 }
 
-#endif /* TWIN_STL_VIEW_H */
+#endif /* TSTL_VIEW_H */

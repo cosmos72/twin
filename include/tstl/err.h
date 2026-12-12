@@ -9,10 +9,10 @@
  *  (at your option) any later version.
  *
  */
-#ifndef TWIN_STL_ERR_H
-#define TWIN_STL_ERR_H
+#ifndef TSTL_ERR_H
+#define TSTL_ERR_H
 
-#include "stl/fwd.h"
+#include <tstl/fwd.h>
 
 // keep the name 'errnum_e' as it's part of the ABI:
 // C++ mangled name for function 'bool Error(e_errnum err)' below contains it
@@ -29,4 +29,4 @@ extern e_errnum Err;
 extern Chars Errstr;
 bool Error(e_errnum err) NOTHROW; // always returns false
 
-#endif /* TWIN_STL_ERR_H */
+#endif /* TSTL_ERR_H */

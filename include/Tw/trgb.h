@@ -1,10 +1,17 @@
 #ifndef TW_TRGB_H
 #define TW_TRGB_H
 
+#include <Tw/autoconf.h> /* TW_HAVE_STDINT_H */
+
+#ifdef TW_HAVE_STDINT_H
+#include <stdint.h> /* uint32_t */
+#endif
+
 #if defined(UINT32_MAX) || defined(uint32_t)
 typedef uint32_t trgb;
 #else
-typedef uldat trgb;
+typedef unsigned int trgb;
+typedef char[(trgb)-1 >= 0xFFFFFFFFu ? 1 : -1] trgb_is_atleast_32bit;
 #endif
 
 #define TRGB0 ((trgb)0)

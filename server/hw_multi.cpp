@@ -39,10 +39,10 @@
 #include "hw_multi.h"
 #include "log.h"
 #include "resize.h"
-#include "stl/string.h"
 #include "util.h"
 
 #include <Tw/Tw.h>
+#include <tstl/string.h>
 
 #define forHW(hw)                                                                                  \
   for (Tdisplay next_hw = hw = All->Displays.First; hw && ((next_hw = hw->Next), true);            \
@@ -696,7 +696,7 @@ void TwinSelectionNotify(Tobj requestor, uldat reqprivate, e_id magic, Chars mim
     }
   } else if (requestor->Id >> class_byte_shift == Tdisplay_class_byte) {
     Tdisplay hw = (Tdisplay)requestor;
-    hw->SelectionNotify(reqprivate, magic, mime, data);
+    hw->DoSelectionNotify(reqprivate, magic, mime, data);
   }
 }
 
@@ -719,7 +719,7 @@ void TwinSelectionRequest(Tobj requestor, uldat reqprivate, Tobj owner) {
       }
     } else if (owner->Id >> class_byte_shift == Tdisplay_class_byte) {
       Tdisplay hw = (Tdisplay)owner;
-      hw->SelectionRequest(requestor, reqprivate);
+      hw->DoSelectionRequest(requestor, reqprivate);
     }
   } else {
     Tselection sel = All->Selection;
@@ -727,18 +727,18 @@ void TwinSelectionRequest(Tobj requestor, uldat reqprivate, Tobj owner) {
   }
 }
 
-void SelectionExport(void) {
+void DoSelectionExport(void) {
   Tdisplay hw;
   forHW(hw) {
-    hw->SelectionExport();
+    hw->DoSelectionExport();
   }
   NeedHW &= ~NeedSelectionExport;
 }
 
-void SelectionImport(void) {
+void DoSelectionImport(void) {
   Tdisplay hw = All->MouseDisplay;
   if (hw) {
-    if (hw->SelectionImport()) {
+    if (hw->DoSelectionImport()) {
       All->Selection->OwnerOnce = hw;
     } else {
       All->Selection->OwnerOnce = NULL;

@@ -3,6 +3,9 @@
 #include "algo.h"
 #include "log.h"
 #include "palette.h"
+#include "remote.h" // RegisterRemote(), UnRegisterRemote()
+
+#define X_TITLE_MAXLEN 80
 
 TW_ATTR_HIDDEN unsigned long XDRIVER::ColorToPixel(trgb rgb) {
   if (this->xtruecolor) {

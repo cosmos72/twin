@@ -34,11 +34,12 @@
 #include "hw_multi.h"
 #include "remote.h"
 #include "scroller.h"
-#include "stl/string.h"
 #include "tterm.h" // InitTerm()
 #include "util.h"
 #include "version.h"
 #include "wm.h"
+
+#include <tstl/string.h>
 
 /*-------------*/
 
@@ -331,7 +332,7 @@ int main(int argc, char *argv[]) {
       }
 
       if (NeedHW & NeedSelectionExport)
-        SelectionExport();
+        DoSelectionExport();
 
       /*
        * A display HW could Panic in its Event handlers or in its

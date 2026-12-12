@@ -10,7 +10,7 @@
 #ifndef TWIN_EXTREG_H
 #define TWIN_EXTREG_H
 
-#include "stl/span.h"
+#include <tstl/span.h>
 
 #include <Tw/stattypes.h> // s_tsfield
 

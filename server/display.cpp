@@ -29,7 +29,6 @@
 #include "hw_private.h"
 #include "log.h"
 #include "obj/id.h" // T*_class_id
-#include "stl/string.h"
 #include "version.h"
 #include "unaligned.h"
 
@@ -37,6 +36,7 @@
 #include <Tw/Twerrno.h>
 #include <Tw/Twstat.h>
 #include <Tw/Twstat_defs.h>
+#include <tstl/string.h>
 
 #include <stdio.h>
 #include <stdarg.h>
@@ -601,8 +601,8 @@ static void HandleMsg(tmsg msg) {
      * Cast it to (Tobj) as expected by HW displays...
      * we will cast it back when needed
      */
-    hw->SelectionRequest((Tobj)(topaque)msg->Event.EventSelectionRequest.Requestor,
-                         msg->Event.EventSelectionRequest.ReqPrivate);
+    hw->DoSelectionRequest((Tobj)(topaque)msg->Event.EventSelectionRequest.Requestor,
+                           msg->Event.EventSelectionRequest.ReqPrivate);
     break;
   case TW_MSG_SELECTIONNOTIFY:
 #if 0
@@ -610,7 +610,7 @@ static void HandleMsg(tmsg msg) {
 #endif
     /* notify selection to underlying HW */
 
-    hw->SelectionNotify(
+    hw->DoSelectionNotify(
         msg->Event.EventSelectionNotify.ReqPrivate,                                 //
         e_id(msg->Event.EventSelectionNotify.Magic),                                //
         Chars::from_c_maxlen(msg->Event.EventSelectionNotify.MIME, TW_MAX_MIMELEN), //
@@ -706,9 +706,9 @@ static void SocketIO(void) {
   }
 }
 
-void SelectionExport(void) {
+void DoSelectionExport(void) {
   Tdisplay hw = &_HW;
-  hw->SelectionExport();
+  hw->DoSelectionExport();
   NeedHW &= ~NeedSelectionExport;
 }
 
@@ -861,7 +861,7 @@ static void MainLoop(Tdisplay hw, int fd) {
       ResizeDisplay();
     }
     if (NeedHW & NeedSelectionExport) {
-      SelectionExport();
+      DoSelectionExport();
     }
     /*
      * don't FlushHW() unconditionalluy here,

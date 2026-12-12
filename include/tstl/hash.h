@@ -1,8 +1,9 @@
 
-#ifndef TWIN_STL_HASH_H
-#define TWIN_STL_HASH_H
+#ifndef TSTL_HASH_H
+#define TSTL_HASH_H
 
-#include "stl/type_traits.h" // is_integral<T>
+#include <tstl/type_traits.h> // is_integral<T>
+#include <tstl/macros.h>      // NOTHROW
 
 #include <cstddef>
 
@@ -23,4 +24,4 @@ public:
   }
 };
 
-#endif /* TWIN_STL_HASH_H */
+#endif /* TSTL_HASH_H */

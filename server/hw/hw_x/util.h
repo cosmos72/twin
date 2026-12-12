@@ -1,8 +1,7 @@
 /* Functions that are common between hw_x11 and hw_xft */
 
 #include "log.h"
-
-#define X_TITLE_MAXLEN 80
+#include "main.h" // TWDisplay
 
 TW_ATTR_HIDDEN void XDRIVER::FillWindowTitle(char *title, int maxlen) {
   int left = maxlen;

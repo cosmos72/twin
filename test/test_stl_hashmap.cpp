@@ -7,13 +7,13 @@
  *
  */
 
+#include <Tw/inttypes.h> // trune, byte
+
+#include <tstl/any.h>
+#include <tstl/string.h>
+#include <tstl/hashmap.h>
+
 #include <limits>
-
-#include <Tw/datatypes.h> // trune, byte
-
-#include "stl/any.h"
-#include "stl/string.h"
-#include "stl/hashmap.h"
 
 #undef TUTF_DISPLAY_WIDTH_H
 #include "../libs/libtutf/display_width.h"

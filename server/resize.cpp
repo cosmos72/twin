@@ -38,8 +38,9 @@
 #include "resize.h"
 #include "util.h"
 #include "hw.h"
-#include "stl/utf8.h"
-#include "stl/vector.h"
+
+#include <tstl/utf8.h>
+#include <tstl/vector.h>
 
 #include <Tw/Tw.h>
 #include <Tw/Twstat.h>

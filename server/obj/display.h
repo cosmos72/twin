@@ -174,23 +174,25 @@ public:
     }
   }
 
-  bool SelectionImport() {
+  bool DoSelectionImport() {
     if (fnSelectionImport) {
       return fnSelectionImport(this);
     }
     return false;
   }
-  void SelectionExport() {
+  void DoSelectionExport() {
     if (fnSelectionExport) {
       fnSelectionExport(this);
     }
   }
-  void SelectionRequest(Tobj requestor, uldat reqprivate) {
+  /* naming conflict: SelectionRequest is a macro in #include <X.h> */
+  void DoSelectionRequest(Tobj requestor, uldat reqprivate) {
     if (fnSelectionRequest) {
       fnSelectionRequest(this, requestor, reqprivate);
     }
   }
-  void SelectionNotify(uldat reqprivate, e_id magic, Chars mime, Chars data) {
+  /* naming conflict: SelectionNotify is a macro in #include <X.h> */
+  void DoSelectionNotify(uldat reqprivate, e_id magic, Chars mime, Chars data) {
     if (fnSelectionNotify) {
       fnSelectionNotify(this, reqprivate, magic, mime, data);
     }

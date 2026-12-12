@@ -6,10 +6,10 @@
  * (at your option) any later version.
  *
  */
-#ifndef TWIN_STL_FWD_H
-#define TWIN_STL_FWD_H
+#ifndef TSTL_FWD_H
+#define TSTL_FWD_H
 
-#include "stl/macros.h"
+#include <tstl/macros.h>
 
 template <class T> class Array;
 class Chars;
@@ -32,4 +32,4 @@ template <class T> const T &lvalue(const T &val) NOTHROW {
   return val;
 }
 
-#endif /* TWIN_STL_FWD_H */
+#endif /* TSTL_FWD_H */

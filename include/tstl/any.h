@@ -6,10 +6,10 @@
  * (at your option) any later version.
  *
  */
-#ifndef TWIN_STL_ANY_H
-#define TWIN_STL_ANY_H
+#ifndef TSTL_ANY_H
+#define TSTL_ANY_H
 
-#include "stl/macros.h" // NOTHROW
+#include <tstl/macros.h> // NOTHROW
 
 #include <cstddef> // size_t
 #include <cstring> // memcpy
@@ -105,4 +105,4 @@ private:
   }
 };
 
-#endif /* TWIN_STL_ANY_H */
+#endif /* TSTL_ANY_H */

@@ -9,7 +9,7 @@
 #ifndef TWIN_COMMON_H
 #define TWIN_COMMON_H
 
-#include "stl/view.h"
+#include <tstl/view.h>
 
 /*
  * this file exports functions and variables common to both
@@ -37,8 +37,8 @@ void TwinSelectionSetOwner(Tobj Owner, tany Time, tany Frac);
 void TwinSelectionNotify(Tobj Requestor, uldat ReqPrivate, e_id Magic, Chars mime, Chars data);
 void TwinSelectionRequest(Tobj Requestor, uldat ReqPrivate, Tobj Owner);
 
-void SelectionExport(void);
-void SelectionImport(void);
+void DoSelectionExport(void);
+void DoSelectionImport(void);
 bool SelectionStore(e_id magic, Chars mime, Chars data);
 byte SelectionAppend(Chars data);
 byte SelectionAppendRune(trune rune);

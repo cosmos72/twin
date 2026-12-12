@@ -16,9 +16,9 @@
 #include "obj/fwd.h"
 #include "obj/fn.h"
 #include "obj/obj.h"
-#include "stl/string.h"
 
 #include <Tw/datatypes.h>
+#include <tstl/string.h>
 
 /* Tmodule */
 

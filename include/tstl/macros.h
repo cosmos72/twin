@@ -6,8 +6,8 @@
  * (at your option) any later version.
  *
  */
-#ifndef TWIN_STL_MACROS_H
-#define TWIN_STL_MACROS_H
+#ifndef TSTL_MACROS_H
+#define TSTL_MACROS_H
 
 #if defined(__cpp_constexpr) && __cpp_constexpr >= 200704L
 #define CONSTEXPR constexpr
@@ -23,4 +23,4 @@
 #define NOTHROW throw()
 #endif
 
-#endif /* TWIN_STL_MACROS_H */
+#endif /* TSTL_MACROS_H */

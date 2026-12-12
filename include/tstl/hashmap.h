@@ -1,11 +1,12 @@
 
-#ifndef TWIN_STL_HASHMAP_H
-#define TWIN_STL_HASHMAP_H
+#ifndef TSTL_HASHMAP_H
+#define TSTL_HASHMAP_H
 
-#include "stl/hash.h"
-#include "stl/array.h"
-#include "stl/power2.h"
-#include "stl/mem.h"
+#include <tstl/hash.h>
+#include <tstl/array.h>
+#include <tstl/power2.h>
+#include <tstl/mem.h>
+#include <Tw/inttypes.h> // byte
 
 #include <utility> // std::pair<T1,T2>
 #include <new>     // new (addr) T
@@ -291,4 +292,4 @@ private:
   bool fail_;
 };
 
-#endif /* TWIN_STL_HASHMAP_H */
+#endif /* TSTL_HASHMAP_H */

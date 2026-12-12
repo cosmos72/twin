@@ -22,13 +22,14 @@
 #include "hw_private.h"
 #include "hw_dirty.h"
 #include "log.h"
-#include "stl/view.h"
 
 #include <Tw/Tw.h>
 #include <Tw/Twerrno.h>
 #include <Tw/Twkeys.h>
 #include <Tw/Twstat.h>
 #include <Tw/Twstat_defs.h>
+
+#include <tstl/view.h>
 
 struct sel_req {
   tany Requestor;
@@ -386,7 +387,7 @@ TW_ATTR_HIDDEN void tw_driver::SelectionRequest_up(Tdisplay hw, uldat requestor,
     self->SelReq[self->SelCount].Requestor = requestor;
     self->SelReq[self->SelCount].ReqPrivate = reqprivate;
     TwinSelectionRequest((Tobj)hw, self->SelCount++, TwinSelectionGetOwner());
-    /* we will get a hw->SelectionNotify(), i.e. SelectionNotify_TW() call */
+    /* we will get a hw->DoSelectionNotify(), i.e. SelectionNotify_TW() call */
     /* the call **CAN** arrive while we are still inside TwinSelectionRequest() !!! */
   } else {
     self->SelCount = 0;

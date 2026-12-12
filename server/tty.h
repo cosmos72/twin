@@ -10,7 +10,7 @@
 #define TWIN_TTY_H
 
 #include <Tw/datatypes.h>
-#include "stl/string.h"
+#include <tstl/string.h>
 
 /* tty_data->Flags */
 enum tty_flag /*: uldat*/ {

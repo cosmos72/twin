@@ -9,7 +9,7 @@
 #ifndef TWIN_DATA_H
 #define TWIN_DATA_H
 
-#include "stl/chars.h"
+#include <tstl/chars.h>
 
 #include <Tw/datatypes.h> // byte, udat, tcolor, trune
 #include <Tw/Tw_defs.h>   // tpalette_n

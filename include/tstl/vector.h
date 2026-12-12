@@ -6,11 +6,11 @@
  * (at your option) any later version.
  *
  */
-#ifndef TWIN_STL_VECTOR_H
-#define TWIN_STL_VECTOR_H
+#ifndef TSTL_VECTOR_H
+#define TSTL_VECTOR_H
 
-#include "stl/span.h"
-#include "stl/mem.h"
+#include <tstl/span.h>
+#include <tstl/mem.h>
 
 #include <cstring> // memset()
 
@@ -237,4 +237,4 @@ template <class T> void swap(Vector<T> &left, Vector<T> &right) NOTHROW {
   left.swap(right);
 }
 
-#endif /* TWIN_STL_VECTOR_H */
+#endif /* TSTL_VECTOR_H */

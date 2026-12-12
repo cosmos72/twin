@@ -10,8 +10,8 @@
  *
  */
 
-#include "stl/err.h"
-#include "stl/chars.h"
+#include <tstl/err.h>
+#include <tstl/chars.h>
 #include "twconfig.h" /* for CONF_* macros */
 
 #include <Tw/autoconf.h> /* for TW_HAVE_* macros */

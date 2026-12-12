@@ -13,12 +13,12 @@
 #ifndef TWIN_WINDOW_H
 #define TWIN_WINDOW_H
 
-#include <Tw/autoconf.h>
-
 #include "obj/widget.h"
 #include "obj/fn.h"
 #include "resize.h" // RowWrite*Window()
-#include "stl/string.h"
+
+#include <Tw/autoconf.h> // TW_HAVE_SYS_TYPES_H
+#include <tstl/string.h>
 
 #ifdef TW_HAVE_SYS_TYPES_H
 #include <sys/types.h> /* pid_t */
@@ -184,8 +184,8 @@ public:
   virtual void DrawSelf(Sdraw *d) OVERRIDE; // defined in draw.cpp
   virtual void SetXY(dat x, dat y) OVERRIDE;
 
-  virtual void Expose(dat xwidth, dat ywidth, dat left, dat up, dat pitch, const char *ascii,
-                      const trune *runes, const tcell *cells) OVERRIDE;
+  virtual void ExposeWidget(dat xwidth, dat ywidth, dat left, dat up, dat pitch, const char *ascii,
+                            const trune *runes, const tcell *cells) OVERRIDE;
 
   /* Twindow */
 

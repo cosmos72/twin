@@ -6,8 +6,8 @@
  * (at your option) any later version.
  *
  */
-#ifndef TWIN_STL_TYPE_TRAITS_H
-#define TWIN_STL_TYPE_TRAITS_H
+#ifndef TSTL_TYPE_TRAITS_H
+#define TSTL_TYPE_TRAITS_H
 
 #include "Tw/autoconf.h" /* TW_HAVE*LONG_LONG_INT */
 
@@ -61,4 +61,4 @@ template <> struct is_integral<long long> : public true_type {};
 template <> struct is_integral<unsigned long long> : public true_type {};
 #endif
 
-#endif /* TWIN_STL_TYPE_TRAITS_H */
+#endif /* TSTL_TYPE_TRAITS_H */

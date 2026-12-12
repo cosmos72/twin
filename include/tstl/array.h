@@ -6,11 +6,11 @@
  * (at your option) any later version.
  *
  */
-#ifndef TWIN_STL_ARRAY_H
-#define TWIN_STL_ARRAY_H
+#ifndef TSTL_ARRAY_H
+#define TSTL_ARRAY_H
 
-#include "stl/span.h"
-#include "stl/mem.h"
+#include <tstl/span.h>
+#include <tstl/mem.h>
 
 #include <new> // new (addr) T
 
@@ -151,4 +151,4 @@ template <class T> void swap(Array<T> &left, Array<T> &right) NOTHROW {
   left.swap(right);
 }
 
-#endif /* TWIN_STL_ARRAY_H */
+#endif /* TSTL_ARRAY_H */

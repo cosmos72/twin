@@ -11,7 +11,8 @@
 #if defined(UINT32_MAX) || defined(uint32_t)
 typedef uint32_t trune;
 #else
-typedef uldat trune;
+typedef unsigned int trune;
+typedef char[(trune)-1 >= 0xFFFFFFFFu ? 1 : -1] trune_is_atleast_32bit;
 #endif
 
 #define TRUNE0 ((trune)0)

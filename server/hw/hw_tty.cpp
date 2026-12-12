@@ -28,7 +28,6 @@
 #include "main.h"
 #include "data.h"
 #include "remote.h"
-#include "stl/string.h"
 #include "util.h" /* for SetAlarm() and AlarmReceived */
 
 #include "hw.h"
@@ -41,6 +40,7 @@
 
 #include <Tw/Twkeys.h>
 #include <Tutf/Tutf.h>
+#include <tstl/string.h>
 
 #include <new> // placement new
 

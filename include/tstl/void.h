@@ -6,8 +6,8 @@
  * (at your option) any later version.
  *
  */
-#ifndef TWIN_STL_VOID_H
-#define TWIN_STL_VOID_H
+#ifndef TSTL_VOID_H
+#define TSTL_VOID_H
 
 // replacement for void that can be instantiated
 struct Void {};
@@ -20,4 +20,4 @@ template <> struct IsVoid<Void> {
   enum { value = true };
 };
 
-#endif /* TWIN_STL_VOID_H */
+#endif /* TSTL_VOID_H */

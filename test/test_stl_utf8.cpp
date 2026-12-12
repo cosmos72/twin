@@ -6,16 +6,17 @@
  * (at your option) any later version.
  *
  */
-#include "stl/utf8.h"
-#include "stl/string.h"
+#include <tstl/utf8.h>
+#include <tstl/string.h>
 
 void test_stl_utf8() {
-  for (trune rune = 0; rune <= 0x110000; ++rune) {
+  for (trune rune = 0; rune <= TRUNE_MAX + 999; ++rune) {
     const Utf8 x(rune);
 
     assert(x.size() == x.chars().size());
 
-    if ((rune >= 0xD800 && rune <= 0xDFFF) || rune == 0xFFFE || rune == 0xFFFF || rune > 0x10FFFF) {
+    if ((rune >= 0xD800 && rune <= 0xDFFF) || rune == 0xFFFE || rune == 0xFFFF ||
+        rune > TRUNE_MAX) {
       // invalid codepoint, encoded to 'replacement character'
       assert(x.rune() == 0xFFFD);
       assert(x.size() == 3);

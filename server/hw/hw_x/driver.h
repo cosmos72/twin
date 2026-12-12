@@ -1,12 +1,38 @@
-/* Driver class declaration for the various hw displays based on X11. */
+/**
+ * Driver class declaration for the various hw displays based on X11.
+ *
+ *  Copyright (C) 1999-2026 by Massimiliano Ghilardi
+ *
+ *  This program is free software; you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation; either version 2 of the License, or
+ *  (at your option) any later version.
+ *
+ */
 
-#include "stl/view.h"
+#include "obj/fwd.h"     // Tdisplay and others
+#include "obj/id.h"      // e_id
+#include "obj/display.h" // Tdisplay methods
 
-#if HW_X_DRIVER == HW_XFT
-#include "stl/hashmap.h"
-#endif
+#include <Tutf/Tutf.h> // Tutf_function
+
+#include <Tw/inttypes.h>
+#include <Tw/tbool.h>
+#include <Tw/tcell.h>
+#include <Tw/Twkeys.h>  // Twkey
+#include <Tw/Tw_defs.h> // tpalette_n
+
+#include <tstl/view.h>
+
+#include <X11/Xutil.h> // XVisualInfo
+#include <X11/Xatom.h> // Atom, XA_ATOM, XA_STRING
 
 #undef HW_XFT_DEBUG
+
+#ifndef XSYM
+#error                                                                                             \
+    "missing XSYM macro, please include hw_x/x11_driver.h or hw_x/xft_driver.h instead of hw_x/driver.h"
+#endif
 
 class XSYM(color_info) {
 public:
@@ -69,7 +95,7 @@ public:
   }
 };
 
-#define NEST 4
+class xft_render;
 
 class XDRIVER {
 public:
@@ -117,12 +143,15 @@ private:
 #if HW_X_DRIVER == HW_X11
   char *AutodetectFont(const char *family, udat fontwidth, udat fontheight);
   void DrawString16(dat x, dat y, tcolor col, const XChar2b *str, int len);
+
 #elif HW_X_DRIVER == HW_XFT
+  friend class xft_render;
+
   XftFont *AutodetectFont(const char *family, udat fontwidth, udat fontheight);
   static ldat CalcFontScore(udat fontwidth, udat fontheight, int weight, XftFont *fontp,
                             Chars fontname);
   static void CopyColor(trgb rgb, unsigned long pixel, XftColor *dst);
-  void DrawCells(dat x, dat y, tcolor col, const tcell *cells, udat len);
+  void DrawCells(dat x, dat y, tcolor col, const tcell *cells, ldat len);
   XftFont *FindOrLoadFontForRune(trune r, byte font_width);
   XftFont *LoadFontForRune(trune r, byte font_width);
   XftFont *TryLoadFont(FcPattern *pattern, FcPattern *fontset_i);
@@ -222,6 +251,9 @@ private:
 #endif
   XComposeStatus xcompose;
   byte xwindow_AllVisible, xfont_map;
+
+  enum { NEST = 4 };
+
   Tobj xRequestor[NEST];
   uldat xReqPrivate[NEST];
   uldat xReqCount;

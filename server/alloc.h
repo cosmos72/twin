@@ -12,8 +12,8 @@
 #ifndef TWIN_ALLOC_H
 #define TWIN_ALLOC_H
 
-#include "stl/alloc.h"
-#include "stl/err.h"
+#include <tstl/alloc.h>
+#include <tstl/err.h>
 
 #include <Tw/datatypes.h>
 #include <cstring> // memcpy(), memmove()

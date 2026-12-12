@@ -9,7 +9,7 @@
 
 #include "log.h"
 #include "printk.h" // printk_buf[], printk_str()
-#include "stl/fmt.h"
+#include <tstl/fmt.h>
 
 Logger::~Logger() NOTHROW {
   try {

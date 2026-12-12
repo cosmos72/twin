@@ -9,36 +9,26 @@
  *  (at your option) any later version.
  */
 
-#include <Tw/Twkeys.h>
-#include <Tutf/Tutf.h>
-#include <Tutf/Tutf_defs.h>
+#include "hw_x/x11_driver.h" // required by other #include "hw_x/*.h"
+
+#include "hw_x/keyboard.h"
+
+#include "hw.h"
+#include "hw_private.h"
+#include "hw_dirty.h"
 
 #include "twin.h"
 #include "alloc.h"
 #include "main.h"
 #include "data.h"
 #include "remote.h"
-
-#include "hw.h"
-#include "hw_private.h"
-#include "hw_dirty.h"
 #include "common.h"
 
+#include <Tutf/Tutf_defs.h>
+
 #include <X11/Xlib.h>
-#include <X11/Xutil.h>
 #include <X11/keysym.h>
-#include <X11/Xatom.h>
-#include <X11/Xmd.h> /* CARD32 */
-
-#define THIS "hw_x11"
-
-#include "hw_x/flavor.h"
-#undef HW_X_DRIVER
-#define HW_X_DRIVER HW_X11
-
-#include "hw_x/features.h"
-#include "hw_x/driver.h"
-#include "hw_x/keyboard.h"
+// #include <X11/Xmd.h> /* CARD32 */
 
 static inline XChar2b RuneToXChar2b(trune r) {
   XChar2b c = {(unsigned char)(r >> 8), (unsigned char)(r & 0xFF)};
@@ -62,7 +52,7 @@ TW_ATTR_HIDDEN void x11_driver::DrawString16(dat x, dat y, tcolor col, const XCh
 }
 
 #include "hw_x/util.h"
-#include "hw_x/common.h"
+#include "hw_x/x_common.h"
 
 /* manage foreground/background colors */
 TW_ATTR_HIDDEN void x11_driver::SetFg(const trgb fg) {

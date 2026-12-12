@@ -6,10 +6,10 @@
  * (at your option) any later version.
  *
  */
-#ifndef TWIN_STL_CHARS_H
-#define TWIN_STL_CHARS_H
+#ifndef TSTL_CHARS_H
+#define TSTL_CHARS_H
 
-#include "stl/view.h"
+#include <tstl/view.h>
 
 class Chars : public View<char> {
   typedef View<char> Base;
@@ -81,4 +81,4 @@ private:
   static Chars trim0(Chars str) NOTHROW;
 };
 
-#endif /* TWIN_STL_CHARS_H */
+#endif /* TSTL_CHARS_H */

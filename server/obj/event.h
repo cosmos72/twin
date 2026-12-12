@@ -14,9 +14,9 @@
 #define TWIN_EVENT_H
 
 #include "obj/fwd.h"
-#include "stl/span.h" // CharSpan
 
 #include <Tw/datatypes.h>
+#include <tstl/span.h> // CharSpan
 
 enum e_msg {
   msg_key = 0,

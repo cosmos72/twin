@@ -11,7 +11,7 @@ libhw_display_la_SOURCES = hw_display.cpp
 libhw_tty_la_SOURCES  = hw_tty.cpp
 libhw_twin_la_SOURCES = hw_twin.cpp
 libhw_x11_la_SOURCES  = hw_x11.cpp
-libhw_xft_la_SOURCES  = hw_xft.cpp
+libhw_xft_la_SOURCES  = hw_xft.cpp hw_x/xft_render.cpp
 
 AM_LDFLAGS            = -export-dynamic -export-symbols-regex '^(Init|Quit)Module$$' -release $(PACKAGE_VERSION)
 libhw_x11_la_LDFLAGS  = $(AM_LDFLAGS) $(X11_LDFLAGS)
@@ -47,5 +47,5 @@ endif
 if LIBHW_XFT_la
   pkglib_LTLIBRARIES   += libhw_xft.la
   libhw_all_a_CPPFLAGS += -DTWIN_HW_XFT_STATIC $(X11_CPPFLAGS) $(XFT_CFLAGS)
-  libhw_all_a_SOURCES  += hw_xft.cpp
+  libhw_all_a_SOURCES  += hw_xft.cpp hw_x/xft_render.cpp
 endif

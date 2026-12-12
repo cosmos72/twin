@@ -46,12 +46,12 @@
 #include "privilege.h"
 #include "remote.h"
 #include "resize.h"
-#include "stl/string.h"
-#include "stl/vector.h"
 #include "util.h"
 
 #include <Tw/Twkeys.h>
 #include <Tutf/Tutf.h>
+#include <tstl/string.h>
+#include <tstl/vector.h>
 
 String TmpDir;
 String SocketDir;

@@ -1,7 +1,7 @@
 #ifndef TW_PAGESIZE_H
 #define TW_PAGESIZE_H
 
-#ifndef TWTWAUTOCONF_H
+#ifndef TW_AUTOCONF_H
 #include <Tw/autoconf.h>
 #endif
 

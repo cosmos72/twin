@@ -1,8 +1,8 @@
 
-#ifndef TWIN_STL_POWER2_H
-#define TWIN_STL_POWER2_H
+#ifndef TSTL_POWER2_H
+#define TSTL_POWER2_H
 
-#include "stl/macros.h" // NOTHROW
+#include <tstl/macros.h> // NOTHROW
 
 #include <cstddef> // size_t
 
@@ -46,4 +46,4 @@ inline size_t ceil_power2(size_t n) NOTHROW {
   return floor_power2((n << 1) - 1);
 }
 
-#endif /* TWIN_STL_POWER2_H */
+#endif /* TSTL_POWER2_H */

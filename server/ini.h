@@ -9,8 +9,8 @@
 #ifndef TWIN_INI_H
 #define TWIN_INI_H
 
-#include "stl/string.h"
-#include "stl/chars.h"
+#include <tstl/string.h>
+#include <tstl/chars.h>
 
 enum IniToken { INI_SECTION, INI_KEY_VALUE, INI_EOF, INI_ERROR };
 

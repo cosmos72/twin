@@ -17,8 +17,9 @@
 #include "obj/id.h" // AssignId()
 #include "obj/msg.h"
 #include "obj/msgport.h"
-#include "stl/fmt.h"
 #include "twin.h" // IS_MSG(), IS_MSGPORT()
+
+#include <tstl/fmt.h>
 
 #include <new> // placement new
 

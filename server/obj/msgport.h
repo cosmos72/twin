@@ -15,9 +15,9 @@
 
 #include "obj/fwd.h"
 #include "obj/window.h" // class Sremotedata
-#include "stl/list.h"
 
-#include <Tw/datatypes.h>
+#include <Tw/inttypes.h>
+#include <tstl/list.h>
 
 class Smsgport : public Sobj {
 public:

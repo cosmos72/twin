@@ -7,4 +7,6 @@
  * The default setting of "invalid" enforces this rule, because '#if HW_X_DRIVER == blah' will fail
  * to compile if HW_X_DRIVER is a string.
  */
+#ifndef HW_X_DRIVER
 #define HW_X_DRIVER "invalid"
+#endif

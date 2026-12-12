@@ -6,10 +6,10 @@
  * (at your option) any later version.
  *
  */
-#ifndef TWIN_STL_SPAN_H
-#define TWIN_STL_SPAN_H
+#ifndef TSTL_SPAN_H
+#define TSTL_SPAN_H
 
-#include "stl/view.h"
+#include <tstl/view.h>
 
 /** read-write span of T[] */
 template <class T> class Span : public View<T> {
@@ -121,4 +121,4 @@ template <class T> void swap(Span<T> &left, Span<T> &right) NOTHROW {
 
 typedef Span<char> CharSpan;
 
-#endif /* TWIN_STL_SPAN_H */
+#endif /* TSTL_SPAN_H */

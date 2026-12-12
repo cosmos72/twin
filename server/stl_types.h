@@ -2,7 +2,7 @@
 #define TWIN_STL_TYPES_H
 
 #include <Tw/datatypes.h>
-#include "stl/string.h"
+#include <tstl/string.h>
 
 typedef View<tcolor> TColors;
 typedef View<trune> TRunes;

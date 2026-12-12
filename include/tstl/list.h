@@ -6,8 +6,8 @@
  * (at your option) any later version.
  *
  */
-#ifndef TWIN_STL_LIST_H
-#define TWIN_STL_LIST_H
+#ifndef TSTL_LIST_H
+#define TSTL_LIST_H
 
 /** invasive list of T */
 template <class T> class List {
@@ -66,4 +66,4 @@ public:
   T First, Last;
 };
 
-#endif /* TWIN_STL_LIST_H */
+#endif /* TSTL_LIST_H */

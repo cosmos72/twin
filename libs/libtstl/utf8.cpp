@@ -6,8 +6,8 @@
  * (at your option) any later version.
  *
  */
-#include "stl/utf8.h"
-#include "stl/chars.h"
+#include <tstl/utf8.h>
+#include <tstl/chars.h>
 
 #include <Tw/autoconf.h> /* TW_HAVE_* */
 #include <Tw/trune.h>    /* TRUNE_MAX, trune*wide*() */
@@ -15,6 +15,8 @@
 #ifdef TW_HAVE_ARPA_INET_H
 #include <arpa/inet.h> // htonl()
 #endif
+
+typedef unsigned char byte;
 
 // convert Unicode codepoint 'rune' from UTF-32 to UTF-8
 // also accepts wide-left trunes in the range 0x110000 ... 0x15ffff
@@ -60,14 +62,19 @@ Utf8::seq Utf8::from_rune(trune rune) NOTHROW {
 trune Utf8::to_rune(seq x) NOTHROW {
   trune rune;
   if (x.b[1] == 0) {
-    rune = x.b[0];
+    rune = (trune)(byte)x.b[0];
   } else if (x.b[2] == 0) {
-    rune = ((trune)(x.b[0] & 0x1F) << 6) | (x.b[1] & 0x3F);
+    rune = ((trune)(byte)(x.b[0] & 0x1F) << 6) | //
+           ((trune)(byte)(x.b[1] & 0x3F));
   } else if (x.b[3] == 0) {
-    rune = ((trune)(x.b[0] & 0xF) << 12) | ((trune)(x.b[1] & 0x3F) << 6) | (x.b[2] & 0x3F);
+    rune = ((trune)(byte)(x.b[0] & 0x0F) << 12) | //
+           ((trune)(byte)(x.b[1] & 0x3F) << 6) |  //
+           ((trune)(byte)(x.b[2] & 0x3F));
   } else if (x.b[3] != char(0xFF)) {
-    rune = ((trune)(x.b[0] & 0x7) << 18) | ((trune)(x.b[1] & 0x3F) << 12) |
-           ((trune)(x.b[2] & 0x3F) << 6) | (x.b[3] & 0x3F);
+    rune = ((trune)(byte)(x.b[0] & 0x07) << 18) | //
+           ((trune)(byte)(x.b[1] & 0x3F) << 12) | //
+           ((trune)(byte)(x.b[2] & 0x3F) << 6) |  //
+           ((trune)(byte)(x.b[3] & 0x3F));
   } else {
     // convert invalid Utf8 to invalid trune
     rune = TRUNE_BAD;
@@ -75,24 +82,8 @@ trune Utf8::to_rune(seq x) NOTHROW {
   return rune;
 }
 
-size_t Utf8::to_size(seq x) NOTHROW {
-  size_t n;
-  if (x.b[1] == 0) {
-    n = 1;
-  } else if (x.b[2] == 0) {
-    n = 2;
-  } else if (x.b[3] == 0) {
-    n = 3;
-  } else if (x.b[3] != char(0xFF)) {
-    n = 4;
-  } else {
-    n = 0; // invalid, zero-length Utf8
-  }
-  return n;
-}
-
 Chars Utf8::chars() const NOTHROW {
-  return Chars(u.b, to_size(u));
+  return Chars(data(), size());
 }
 
 // parse UTF-8 sequence from chars

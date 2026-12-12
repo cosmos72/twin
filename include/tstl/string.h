@@ -6,13 +6,13 @@
  * (at your option) any later version.
  *
  */
-#ifndef TWIN_STL_STRING_H
-#define TWIN_STL_STRING_H
+#ifndef TSTL_STRING_H
+#define TSTL_STRING_H
 
-#include "stl/vector.h"
-#include "stl/utf8.h"
-#include "stl/fmt.h"
-#include "stl/chars.h"
+#include <tstl/vector.h>
+#include <tstl/utf8.h>
+#include <tstl/fmt.h>
+#include <tstl/chars.h>
 
 class String : public Vector<char> {
 private:
@@ -155,4 +155,4 @@ inline void swap(String &left, String &right) NOTHROW {
   left.swap(right);
 }
 
-#endif /* TWIN_STL_STRING_H */
+#endif /* TSTL_STRING_H */

@@ -9,7 +9,7 @@
 #ifndef TWIN_ALGO_H
 #define TWIN_ALGO_H
 
-#include "stl/macros.h" // NOTHROW
+#include <tstl/macros.h> // NOTHROW
 
 #include <Tw/datatypes.h>
 

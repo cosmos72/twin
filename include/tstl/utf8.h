@@ -6,15 +6,15 @@
  * (at your option) any later version.
  *
  */
-#ifndef TWIN_STL_UTF8_H
-#define TWIN_STL_UTF8_H
+#ifndef TSTL_UTF8_H
+#define TSTL_UTF8_H
 
-#include "stl/macros.h" // NOTHROW
+#include <Tw/autoconf.h> // TW_HAVE_STDINT_H
+#include <Tw/trune.h>    // trune, uint32_t
+#include <tstl/macros.h> // NOTHROW
 
-#include <cstddef>  // size_t
-#include <stdint.h> // uint32_t
+#include <cstddef> // size_t
 
-typedef uint32_t trune;
 class Chars;
 
 class Utf8 {
@@ -26,9 +26,24 @@ private:
 
   static bool valid(seq x) NOTHROW;
   static trune to_rune(seq x) NOTHROW;
-  static size_t to_size(seq x) NOTHROW;
   static seq from_rune(trune rune) NOTHROW;
   static bool less(seq x, seq y) NOTHROW;
+
+  static size_t to_size(seq x) NOTHROW {
+    size_t n;
+    if (x.b[1] == 0) {
+      n = 1;
+    } else if (x.b[2] == 0) {
+      n = 2;
+    } else if (x.b[3] == 0) {
+      n = 3;
+    } else if (x.b[3] != char(0xFF)) {
+      n = 4;
+    } else {
+      n = 0; // invalid, zero-length Utf8
+    }
+    return n;
+  }
 
   explicit Utf8(seq x) NOTHROW {
     u.val = x.val;
@@ -86,4 +101,4 @@ public:
   }
 };
 
-#endif /* TWIN_STL_UTF8_H */
+#endif /* TSTL_UTF8_H */

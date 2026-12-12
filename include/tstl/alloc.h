@@ -6,10 +6,10 @@
  * (at your option) any later version.
  *
  */
-#ifndef TWIN_STL_ALLOC_H
-#define TWIN_STL_ALLOC_H
+#ifndef TSTL_ALLOC_H
+#define TSTL_ALLOC_H
 
-#include "stl/macros.h" // NOTHROW
+#include <tstl/macros.h> // NOTHROW
 
 #include <cstddef> // size_t
 
@@ -21,4 +21,4 @@ void *AllocMem0(size_t len) NOTHROW; // wrapper for calloc()
 // wrapper for realloc() + memset()
 void *ReAllocMem0(void *mem, size_t old_len, size_t new_len) NOTHROW;
 
-#endif /* TWIN_STL_ALLOC_H */
+#endif /* TSTL_ALLOC_H */

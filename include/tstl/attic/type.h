@@ -6,8 +6,8 @@
  * (at your option) any later version.
  *
  */
-#ifndef TWIN_STL_TYPE_H
-#define TWIN_STL_TYPE_H
+#ifndef TSTL_TYPE_H
+#define TSTL_TYPE_H
 
 #include <cstddef> // size_t
 #include <new>     // placement new
@@ -93,4 +93,4 @@ public:
   }
 };
 
-#endif /* TWIN_STL_TYPE_H */
+#endif /* TSTL_TYPE_H */

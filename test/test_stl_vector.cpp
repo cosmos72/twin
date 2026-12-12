@@ -6,8 +6,8 @@
  * (at your option) any later version.
  *
  */
-#include "stl/any.h"
-#include "stl/string.h"
+#include <tstl/any.h>
+#include <tstl/string.h>
 
 template <class T> static void test_view() {
   enum { n = 3 };

@@ -1,7 +1,7 @@
 /*
  *  hw_xft.c  --  functions to let twin display on X11 with truetype fonts.
  *
- *  Copyright (C) 1999-2001 by Massimiliano Ghilardi
+ *  Copyright (C) 1999-2026 by Massimiliano Ghilardi
  *
  *  This program is free software; you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -10,153 +10,31 @@
  *
  */
 
-#include <Tw/Twkeys.h>
-#include <Tutf/Tutf.h>
-#include <Tutf/Tutf_defs.h>
+#include "hw_x/xft_driver.h" // required by other #include "hw_x/*.h"
+
+#include "hw_x/keyboard.h"
+#include "hw_x/util.h"
+#include "hw_x/x_common.h"
+#include "hw_x/xft_render.h"
+
+#include "hw.h"
+#include "hw_private.h"
+#include "hw_dirty.h"
 
 #include "twin.h"
 #include "alloc.h"
 #include "main.h"
 #include "data.h"
 #include "remote.h"
-
 #include "common.h"
-#include "hw.h"
-#include "hw_private.h"
-#include "hw_dirty.h"
 #include "log.h"
 
+#include <Tutf/Tutf_defs.h>
+
 #include <X11/Xlib.h>
-#include <X11/Xutil.h>
 #include <X11/keysym.h>
-#include <X11/Xatom.h>
-#include <X11/Xmd.h> /* CARD32 */
-#include <X11/Xft/Xft.h>
+// #include <X11/Xmd.h> /* CARD32 */
 #include <fontconfig/fontconfig.h>
-
-#define THIS "hw_xft"
-
-#include "hw_x/flavor.h"
-#undef HW_X_DRIVER
-#define HW_X_DRIVER HW_XFT
-
-#include "hw_x/features.h"
-#include "hw_x/driver.h"
-#include "hw_x/keyboard.h"
-
-TW_ATTR_HIDDEN void xft_driver::DrawCell(dat x, dat y, tcolor col, tcell cell) {
-  DrawCells(x, y, col, &cell, 1);
-}
-
-// draw the runes from cells[0...len-1] using specified tcolor
-TW_ATTR_HIDDEN void xft_driver::DrawCells(dat x, dat y, tcolor col, const tcell *cells, udat len) {
-  SetColors(col);
-  /*
-   * XftDrawStringUtf8 doesn't erase the existing character before it draws a new one,
-   * and when it draws the new character, it only draws the strokes, so you see some of the
-   * previous character "underneath" the new one. Solution: first draw a rectangle using
-   * background color, then draw the text on top of it using foreground color.
-   */
-  const int start_x = (x - this->xhw_startx) * this->xwfont;
-  const int start_y = (y - this->xhw_starty) * this->xhfont;
-  int offset_x = 0;
-  XftFont *font0 = this->xtfonts[0];
-  XftFont *font = font0;
-
-  XftDrawRect(this->xtdraw, this->xtbg, start_x, start_y, len * this->xwfont, this->xhfont);
-
-  // some font glyphs, including '_' in Dejavu Sans Mono,
-  // slightly bleed outside expected bounding box => clip them
-  const XRectangle whole_rectangle = {0, 0, (unsigned short)(len * this->xwfont),
-                                      (unsigned short)this->xhfont};
-  XftDrawSetClipRectangles(this->xtdraw, start_x, start_y, &whole_rectangle, 1);
-
-  unsigned runes_n = 0;
-  int runes_width = 0; // total cell width of runes in runes_buf[]
-  // enough space for TW_SMALLBUFF runes,
-  // plus by two extra slots for drawing replacement characters for wide runes
-  FcChar32 runes_buf[TW_SMALLBUFF + 2];
-
-  for (unsigned i = 0; i < len; ++i) {
-    trune r = TRUNE(cells[i]);
-    enum CLIP_LR { CLIP_NONE, CLIP_LEFT, CLIP_RIGHT } clip_lr = CLIP_NONE;
-    byte rune_width = 1;
-
-    if (trune_is_wide(r)) {
-      trune s, r32 = trune_wide_to_utf32(r);
-      const bool wide_left = trune_is_wide_left(r);
-      if (wide_left && i + 1 < len &&                     //
-          trune_is_wide_right(s = TRUNE(cells[i + 1])) && //
-          r32 == trune_wide_to_utf32(s)) {
-        // good, we are drawing both halves of a wide rune: skip the right half in cells[i+1]
-        rune_width = 2;
-        i++;
-      } else {
-        // use clipping to draw only half of a wide rune
-        clip_lr = wide_left ? CLIP_LEFT : CLIP_RIGHT;
-      }
-      r = r32;
-    }
-    // choose the font for drawing rune r
-    XftFont *rfont = NULL;
-    if ((r < ' ' || r > '~') && !(rfont = FindOrLoadFontForRune(r, rune_width))) {
-      // no available font contains rune, so draw replacement character instead
-      r = 0xFFFD;
-      clip_lr = CLIP_NONE;
-    }
-    if (!rfont) {
-      rfont = font0;
-    }
-    // flush buffer if full, before appending more runes */
-    if (runes_n >= TW_SMALLBUFF || font != rfont || clip_lr != CLIP_NONE) {
-      if (runes_n != 0) {
-        XftDrawString32(this->xtdraw, this->xtfg, font, start_x + offset_x, //
-                        start_y + font->ascent, runes_buf, runes_n);
-        offset_x += runes_width * this->xwfont;
-        runes_n = 0;
-      }
-      font = rfont;
-      runes_width = 0;
-    }
-
-    if (clip_lr == CLIP_NONE) {
-      runes_width += rune_width;
-      runes_buf[runes_n++] = r;
-      // some fonts claim to contain wide glyphs while the font itself is NOT wide,
-      // or we may be drawing a replacement character:
-      // in both cases, draw a space after the rune
-      if (rune_width > 1 && rfont->max_advance_width < rune_width * this->xwfont) {
-        runes_buf[runes_n++] = ' ';
-      }
-      continue;
-    }
-
-    // use clipping to draw only half of a wide rune
-    //
-    // Note: we could draw out-of-order, i.e. execute the snippet below without flushing runes_buf,
-    // as long as we append a single space to runes_buf
-    // IF there are more characters to draw and IF font == font0
-
-    const XRectangle clip_rectangle = {0, 0, (unsigned short)this->xwfont,
-                                       (unsigned short)this->xhfont};
-    XftDrawSetClipRectangles(this->xtdraw, start_x + offset_x, start_y, &clip_rectangle, 1);
-    const FcChar32 ch = r;
-    XftDrawString32(this->xtdraw, this->xtfg, font,
-                    start_x + offset_x - (clip_lr == CLIP_RIGHT ? this->xwfont : 0), //
-                    start_y + font->ascent, &ch, 1);
-    XftDrawSetClipRectangles(this->xtdraw, start_x, start_y, &whole_rectangle, 1);
-    offset_x += this->xwfont;
-  }
-
-  if (runes_n) {
-    XftDrawString32(this->xtdraw, this->xtfg, font, start_x + offset_x, //
-                    start_y + font->ascent, runes_buf, runes_n);
-  }
-  XftDrawSetClip(this->xtdraw, None);
-}
-
-#include "hw_x/util.h"
-#include "hw_x/common.h"
 
 TW_ATTR_HIDDEN void xft_driver::CopyColor(trgb rgb, unsigned long pixel, XftColor *dst) {
   dst->pixel = pixel;
@@ -458,7 +336,9 @@ TW_ATTR_HIDDEN XftFont *xft_driver::LoadFontForRune(trune r, byte font_width) {
   if (this->xtfont_n == N_OF(this->xtfonts)) {
     return NULL;
   }
-  // XftFont *font0 = this->xtfonts[0];
+  /// TODO: implement
+  (void)r;
+  (void)font_width;
   return NULL;
 }
 
@@ -488,7 +368,7 @@ TW_ATTR_HIDDEN bool xft_driver::AllocColor(Visual *visual, Colormap colormap, XC
 
 TW_ATTR_HIDDEN Tutf_function xft_driver::UTF_32_to_charset_function(const char *charset) {
   (void)charset;
-  /* this is sufficient for XftDrawStringUtf8 */
+  /* this is sufficient for XftDrawString32 */
   return UTF_32_identity;
 }
 
@@ -511,7 +391,7 @@ TW_ATTR_HIDDEN void xft_driver::DrawSome(dat x, dat y, ldat len) {
   }
   const tcell *V = Video + x + y * (ldat)DisplayWidth;
   const tcell *oV = OldVideo + x + y * (ldat)DisplayWidth;
-  udat runes_n = 0;
+  ldat runes_n = 0;
 
   for (; len; x++, V++, oV++, len--) {
     const tcolor col = TCOLOR(*V);
@@ -529,6 +409,22 @@ TW_ATTR_HIDDEN void xft_driver::DrawSome(dat x, dat y, ldat len) {
   if (runes_n) {
     DrawCells(x - runes_n, y, this->xcol, V - runes_n, runes_n);
   }
+}
+
+TW_ATTR_HIDDEN void xft_driver::DrawCell(dat x, dat y, tcolor col, tcell cell) {
+  DrawCells(x, y, col, &cell, 1);
+}
+
+// draw the runes from cells[0...len-1] using specified tcolor
+TW_ATTR_HIDDEN void xft_driver::DrawCells(dat x, dat y, tcolor col, const tcell *cells, ldat len) {
+  if (len <= 0) {
+    return;
+  }
+  SetColors(col);
+
+  xft_render render(*this);
+
+  render.DrawCells(x, y, cells, len);
 }
 
 TW_ATTR_HIDDEN XftFont *xft_driver::FindOrLoadFontForRune(trune r, byte font_width) {

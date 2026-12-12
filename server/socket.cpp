@@ -65,7 +65,7 @@
 #include "util.h"
 #include "version.h"
 
-#include "stl/span.h"
+#include <tstl/span.h>
 
 #include <Tw/Tw.h>
 #include <Tw/Twkeys.h>
@@ -1070,7 +1070,7 @@ static void sockSetXYWidget(SockCtx & /*ctx*/, Twidget w, dat x, dat y) {
 static void sockDrawWidget(SockCtx & /*ctx*/, Twidget w, dat XWidth, dat YWidth, dat Left, dat Up,
                            const char *Text, const trune *Font, const tcell *Attr) {
   if (w) {
-    w->Expose(XWidth, YWidth, Left, Up, XWidth, Text, Font, Attr);
+    w->ExposeWidget(XWidth, YWidth, Left, Up, XWidth, Text, Font, Attr);
   }
 }
 

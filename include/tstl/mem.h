@@ -6,10 +6,10 @@
  * (at your option) any later version.
  *
  */
-#ifndef TWIN_STL_MEM_H
-#define TWIN_STL_MEM_H
+#ifndef TSTL_MEM_H
+#define TSTL_MEM_H
 
-#include "stl/alloc.h"
+#include <tstl/alloc.h>
 
 #include <cstring> // memcmp(), memcpy()
 
@@ -78,4 +78,4 @@ template <class Vec1, class Vec2> inline void copyvec(const Vec1 &src, Vec2 &dst
 
 } // namespace mem
 
-#endif /* TWIN_STL_ALLOC_H */
+#endif /* TSTL_ALLOC_H */

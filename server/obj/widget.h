@@ -14,8 +14,9 @@
 #define TWIN_WIDGET_H
 
 #include "obj/obj.h"
-#include "stl/macros.h" // OVERRIDE
-#include "stl/list.h"
+
+#include <tstl/macros.h> // OVERRIDE
+#include <tstl/list.h>
 
 /* WIDGET_USEEXPOSE  USE.E.Flags: */
 #define WIDGET_USEEXPOSE_TEXT 1
@@ -168,8 +169,8 @@ public:
   void DisOwn();
   void RecursiveDelete(Tmsgport port);
 
-  virtual void Expose(dat xwidth, dat ywidth, dat left, dat up, dat pitch, const char *ascii,
-                      const trune *runes, const tcell *cells);
+  virtual void ExposeWidget(dat xwidth, dat ywidth, dat left, dat up, dat pitch, const char *ascii,
+                            const trune *runes, const tcell *cells);
 
   bool InstallHook(HookFn hook, HookData *where);
   void RemoveHook(HookFn hook, HookData *where);
