@@ -172,23 +172,52 @@ static void invert_screen(tty_data *tty) {
   }
 }
 
+enum trune_wide_lr { trune_wide_left, trune_wide_right };
+
+static void blank_if_wide(tty_data *tty, dat offset_x, trune_wide_lr blank_if_lr) {
+  const dat x = tty->X + offset_x;
+  if (x >= 0 && x < tty->SizeX) {
+    tcell &cell = tty->Pos[offset_x];
+    const trune r = TRUNE(cell);
+    if (trune_is_wide(r)) {
+      const bool blank =
+          (blank_if_lr == trune_wide_left) ? trune_is_wide_left(r) : trune_is_wide_right(r);
+      if (blank) {
+        dirty_tty(tty, x, tty->Y, x, tty->Y);
+        TRUNE(cell) = (trune)' ';
+      }
+    }
+  }
+}
+
 static void insert_char(tty_data *tty, ldat nr) {
-  tcell *q = tty->Pos;
-  tcell *p = q + tty->SizeX - tty->X - nr;
+  if (nr <= 0) {
+    return;
+  }
+  blank_if_wide(tty, -1, trune_wide_left);
+  blank_if_wide(tty, 0, trune_wide_right);
+
+  tcell *left = tty->Pos;
+  tcell *right = left + tty->SizeX - tty->X - nr;
 
   dirty_tty(tty, tty->X, tty->Y, tty->SizeX - 1, tty->Y);
-
-  while (--p >= q) {
-    p[nr] = *p;
+  while (--right >= left) {
+    right[nr] = *right;
   }
   tcell cell = TCELL(tty->Win->ColText, ' ');
   while (nr-- > 0) {
-    *q++ = cell;
+    *left++ = cell;
   }
   tty->Flags &= ~TTY_NEEDWRAP;
 }
 
 static inline void delete_char(tty_data *tty, ldat nr) {
+  if (nr <= 0) {
+    return;
+  }
+  blank_if_wide(tty, -1, trune_wide_left);
+  blank_if_wide(tty, 0, trune_wide_right);
+
   tcell *p = tty->Pos;
   dat i = tty->SizeX - tty->X - nr;
 
@@ -202,6 +231,7 @@ static inline void delete_char(tty_data *tty, ldat nr) {
   while (nr-- > 0) {
     *p++ = cell;
   }
+  blank_if_wide(tty, 0, trune_wide_right);
   tty->Flags &= ~TTY_NEEDWRAP;
 }
 
@@ -1930,6 +1960,38 @@ static tty_data *common(Twindow w) {
   return tty;
 }
 
+static void write_rune(tty_data *tty, trune ch, byte ch_display_width) {
+  /* Try to find out how to display ch */
+  if (ch_display_width == 0) {
+    return;
+  }
+  if ((tty->Flags & TTY_NEEDWRAP) || /**/
+      (ch_display_width == 2 && tty->X >= tty->SizeX - 1)) {
+    cr(tty);
+    lf(tty);
+  }
+  if (tty->Flags & TTY_INSERT) {
+    insert_char(tty, ch_display_width);
+  }
+  blank_if_wide(tty, -1, trune_wide_left);
+  dirty_tty(tty, tty->X, tty->Y, tty->X + ch_display_width - 1, tty->Y);
+  const tcolor col = tty->Color;
+  if (ch_display_width == 1) {
+    tty->Pos[0] = TCELL(col, ch);
+  } else {
+    tty->Pos[0] = TCELL(col, trune_to_wide_left(ch));
+    tty->Pos[1] = TCELL(col, trune_to_wide_right(ch));
+  }
+  blank_if_wide(tty, ch_display_width, trune_wide_right);
+
+  if (tty->X < tty->SizeX - ch_display_width) {
+    tty->X += ch_display_width;
+    tty->Pos += ch_display_width;
+  } else if (tty->Flags & TTY_AUTOWRAP) {
+    tty->Flags |= TTY_NEEDWRAP;
+  }
+}
+
 /*
  * combine (*pc) with partial utf-8 char stored in tty->utf8_char.
  * return true if the utf-8 sequence is complete, and is ready to be displayed:
@@ -1960,36 +2022,6 @@ static bool combine_utf8(tty_data *tty, trune *pc) {
     tty->utf8_count = 0;
   }
   return false;
-}
-
-static void write_rune(tty_data *tty, trune ch, byte ch_display_width) {
-  /* Try to find out how to display ch */
-  if (ch_display_width == 0) {
-    return;
-  }
-  if ((tty->Flags & TTY_NEEDWRAP) || /**/
-      (ch_display_width == 2 && tty->X >= tty->SizeX - 1)) {
-    cr(tty);
-    lf(tty);
-  }
-  if (tty->Flags & TTY_INSERT) {
-    insert_char(tty, ch_display_width);
-  }
-  dirty_tty(tty, tty->X, tty->Y, tty->X + ch_display_width - 1, tty->Y);
-  const tcolor col = tty->Color;
-  if (ch_display_width == 1) {
-    tty->Pos[0] = TCELL(col, ch);
-  } else {
-    tty->Pos[0] = TCELL(col, trune_to_wide_left(ch));
-    tty->Pos[1] = TCELL(col, trune_to_wide_right(ch));
-  }
-
-  if (tty->X < tty->SizeX - ch_display_width) {
-    tty->X += ch_display_width;
-    tty->Pos += ch_display_width;
-  } else if (tty->Flags & TTY_AUTOWRAP) {
-    tty->Flags |= TTY_NEEDWRAP;
-  }
 }
 
 inline byte char_display_width(trune ch) {
