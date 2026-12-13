@@ -1932,7 +1932,8 @@ static tty_data *common(Twindow w) {
 
 /*
  * combine (*pc) with partial utf-8 char stored in tty->utf8_char.
- * return true if the utf-8 char is complete, and can be displayed.
+ * return true if the utf-8 sequence is complete, and is ready to be displayed:
+ * in such case, (*pc) is set to the corresponding unicode codepoint
  */
 static bool combine_utf8(tty_data *tty, trune *pc) {
   trune c = *pc;
@@ -2062,7 +2063,7 @@ static bool TtyWriteCharsetOrUtf8(Twindow w, uldat len, const char *chars, bool 
       tty->curr_rune = ch;
       tty->curr_rune_width = ch_display_width;
       write_rune(tty, ch, ch_display_width);
-    } else {
+    } else if (ch < 128 || (ch == 128 + 27 && !force_utf8 && !utf8_in_use)) {
       ctrl(tty, (byte)ch);
     }
     /* don't flush here, it just decreases performance */

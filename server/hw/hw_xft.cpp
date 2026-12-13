@@ -369,11 +369,14 @@ TW_ATTR_HIDDEN XftFont *xft_driver::LoadFontForRune(trune r, byte rune_width) {
   if (!font) {
     // negative cache: don't try again to open an XftFont for trune r,
     // by associating trune r to default font this->xtfonts[0]
-    xtfontmap->try_emplace(r, 0);
+    this->xtfontmap->try_emplace(r, 0);
     return NULL;
   }
   const byte font_index = this->xtfont_n++;
   this->xtfonts[font_index] = font;
+  // always associate loaded font to trune r, without comparing their widths:
+  // the font was selected exactly for such rune, and we want to remember the association
+  this->xtfontmap->try_emplace(r, font_index);
   UpdateFontMap(font_index, rune_width);
   LogFont(font);
   return font;
@@ -568,7 +571,8 @@ TW_ATTR_HIDDEN void xft_driver::UpdateFontMap(byte font_index, byte font_width,
         if (bits & 1) {
           const trune r = page + i * 32 + j;
           // only accept trunes that have a display_width equal to font_width
-          if (Tutf_codepoint_display_width(r) == font_width) {
+          const byte rune_width = Tutf_codepoint_display_width(r);
+          if (rune_width == font_width || (rune_width == 0 && font_width == 1)) {
             xtfontmap->try_emplace(r, font_index);
           }
         }
