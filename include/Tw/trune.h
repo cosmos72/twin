@@ -3,6 +3,7 @@
 
 #include <Tw/autoconf.h> /* TW_HAVE_STDINT_H */
 #include <Tw/compiler.h> /* TW_INLINE */
+#include <Tw/tbool.h>
 
 #ifdef TW_HAVE_STDINT_H
 #include <stdint.h> /* uint32_t, UINT32_MAX */
@@ -32,24 +33,20 @@ typedef char[(trune)-1 >= 0xFFFFFFFFu ? 1 : -1] trune_is_atleast_32bit;
 /* intentionally invalid trune: is > TRUNE_MAX */
 #define TRUNE_BAD ((trune)0xFFFFFFFFu)
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-TW_INLINE bool trune_is_valid(trune rune) {
-  return rune >= 32 && rune < TRUNE_MAX + 1;
+TW_INLINE tbool trune_is_valid(trune rune) {
+  return (tbool)(rune >= 32 && rune < TRUNE_MAX + 1);
 }
-TW_INLINE bool trune_is_narrow(trune rune) {
-  return rune >= 32 && rune < TRUNE_NARROW_MAX + 1;
+TW_INLINE tbool trune_is_narrow(trune rune) {
+  return (tbool)(rune >= 32 && rune < TRUNE_NARROW_MAX + 1);
 }
-TW_INLINE bool trune_is_wide(trune rune) {
-  return rune >= TRUNE_WIDE_LEFT_MIN;
+TW_INLINE tbool trune_is_wide(trune rune) {
+  return (tbool)(rune >= TRUNE_WIDE_LEFT_MIN);
 }
-TW_INLINE bool trune_is_wide_left(trune rune) {
-  return rune >= TRUNE_WIDE_LEFT_MIN && rune < TRUNE_WIDE_LEFT_MAX + 1;
+TW_INLINE tbool trune_is_wide_left(trune rune) {
+  return (tbool)(rune >= TRUNE_WIDE_LEFT_MIN && rune < TRUNE_WIDE_LEFT_MAX + 1);
 }
-TW_INLINE bool trune_is_wide_right(trune rune) {
-  return rune >= TRUNE_WIDE_RIGHT_MIN;
+TW_INLINE tbool trune_is_wide_right(trune rune) {
+  return (tbool)(rune >= TRUNE_WIDE_RIGHT_MIN);
 }
 TW_INLINE trune trune_to_wide_left(trune rune) {
   return rune + TRUNE_WIDE_LEFT_MIN;
@@ -66,9 +63,5 @@ TW_INLINE unsigned char trune_display_width(trune rune) {
   }
   return 2;
 }
-
-#ifdef __cplusplus
-} /* extern "C" */
-#endif
 
 #endif /* TW_TRUNE_H */

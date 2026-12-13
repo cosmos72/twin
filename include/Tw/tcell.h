@@ -9,10 +9,6 @@ typedef struct {
   tcolor color;
 } tcell;
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 /* tcell constructor from color, rune */
 TW_INLINE tcell TCELL(tcolor col, trune rune) {
   tcell ret = {rune, col};
@@ -26,8 +22,6 @@ TW_INLINE tcell TCELL(tcolor col, trune rune) {
 #define TRUNE(cell) ((cell).rune)
 
 #ifdef __cplusplus
-} /* extern "C" */
-
 TW_INLINE bool operator==(const tcell &cell1, const tcell &cell2) {
   return (cell1.rune == cell2.rune) & (cell1.color == cell2.color); /* gcc/clang optimize this */
 }

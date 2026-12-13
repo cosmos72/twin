@@ -13,7 +13,7 @@
 
 // dynamically resizeable hashmap KEY -> VALUE, with two constraints:
 // 1. Hash<KEY> must be a valid hashing function
-// 2. KEY instances must be comparable with ==
+// 2. KEY instances must be comparable with operator==
 template <class KEY, class VALUE> class Hashmap {
 
   enum { EMPTY = 0, PRESENT = 1, DELETED = 2, REP = 16 };
