@@ -245,8 +245,11 @@ private:
   XftColor *xtbg; // current Xft background color
   XftColor foreground_buf, background_buf;
   TxFontMap *xtfontmap; // map trune -> font index for drawing it
-  unsigned xtfont_n;
-  XftFont *xtfonts[256];
+  unsigned xtfont_n;    // # of opened fonts
+
+  enum { xtfont_no = 255 }; // maximum font count, and also index for "no font"
+
+  XftFont *xtfonts[xtfont_no];
   XftColor *xtpalette[tpalette_n];
 #endif
   trgb xrgb_fg;

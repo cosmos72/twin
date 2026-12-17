@@ -314,7 +314,7 @@ TW_ATTR_HIDDEN bool xft_driver::LoadInitialFonts(const char *family_or_path, uda
 }
 
 TW_ATTR_HIDDEN XftFont *xft_driver::LoadFontForRune(trune r, byte rune_width) {
-  if (this->xtfont_n >= N_OF(this->xtfonts)) {
+  if (this->xtfont_n >= xtfont_no) {
     // font slots are full
     return NULL;
   }
@@ -368,8 +368,8 @@ TW_ATTR_HIDDEN XftFont *xft_driver::LoadFontForRune(trune r, byte rune_width) {
   FcFontSetDestroy(fontset);
   if (!font) {
     // negative cache: don't try again to open an XftFont for trune r,
-    // by associating trune r to default font this->xtfonts[0]
-    this->xtfontmap->try_emplace(r, 0);
+    // by associating trune r to "no font"
+    this->xtfontmap->try_emplace(r, xtfont_no);
     return NULL;
   }
   const byte font_index = this->xtfont_n++;
@@ -535,9 +535,11 @@ TW_ATTR_HIDDEN XftFont *xft_driver::FindOrLoadFontForRune(trune r, byte rune_wid
   const byte *addr = xtfontmap->find(r);
   if (addr) {
     const byte font_index = *addr;
-    if (font_index < N_OF(xtfonts)) {
+    if (font_index < xtfont_no) {
       return xtfonts[font_index];
     }
+    // font_index == xtfont_no means "font for trune r was searched and not found"
+    return NULL;
   }
   return LoadFontForRune(r, rune_width);
 }
