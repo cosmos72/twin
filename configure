@@ -24771,31 +24771,15 @@ fi
         # Put the nasty error message in config.log where it belongs
         echo "$XFT_PKG_ERRORS" >&5
 
-        as_fn_error $? "Package requirements (xft fontconfig) were not met:
 
-$XFT_PKG_ERRORS
+      echo "  pkg-config failed to find xft and fontconfig"
 
-Consider adjusting the PKG_CONFIG_PATH environment variable if you
-installed software in a non-standard prefix.
-
-Alternatively, you may set the environment variables XFT_CFLAGS
-and XFT_LIBS to avoid the need to call pkg-config.
-See the pkg-config man page for more details." "$LINENO" 5
 elif test $pkg_failed = untried; then
         { printf '%s\n' "$as_me:${as_lineno-$LINENO}: result: no" >&5
 printf '%s\n' "no" >&6; }
-        { { printf '%s\n' "$as_me:${as_lineno-$LINENO}: error: in '$ac_pwd':" >&5
-printf '%s\n' "$as_me: error: in '$ac_pwd':" >&2;}
-as_fn_error $? "The pkg-config script could not be found or is too old.  Make sure it
-is in your PATH or set the PKG_CONFIG environment variable to the full
-path to pkg-config.
 
-Alternatively, you may set the environment variables XFT_CFLAGS
-and XFT_LIBS to avoid the need to call pkg-config.
-See the pkg-config man page for more details.
+      echo "  pkg-config failed to find xft and fontconfig"
 
-To get pkg-config, see <http://pkg-config.freedesktop.org/>.
-See 'config.log' for more details" "$LINENO" 5; }
 else
         XFT_CFLAGS=$pkg_cv_XFT_CFLAGS
         XFT_LIBS=$pkg_cv_XFT_LIBS

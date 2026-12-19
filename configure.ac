@@ -239,7 +239,9 @@ if test "$have_x" = yes; then
     PKG_CHECK_MODULES([XFT], [xft fontconfig], [
       echo "  XFT_CFLAGS = $XFT_CFLAGS"
       echo "  XFT_LIBS = $XFT_LIBS"
-    ], [])
+    ], [
+      echo "  pkg-config failed to find xft and fontconfig"
+    ])
   else
     echo "  checking for package xft without pkg-config"
   fi
