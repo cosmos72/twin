@@ -13,8 +13,8 @@
 typedef uint32_t trune;
 #else
 typedef unsigned int trune;
-typedef char[(trune)-1 >= 0xFFFFFFFFu ? 1 : -1] trune_is_atleast_32bit;
 #endif
+typedef char trune_is_atleast_32bit[(trune)-1 >= 0xFFFFFFFFu ? 1 : -1];
 
 #define TRUNE0 ((trune)0)
 

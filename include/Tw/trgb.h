@@ -11,8 +11,8 @@
 typedef uint32_t trgb;
 #else
 typedef unsigned int trgb;
-typedef char[(trgb)-1 >= 0xFFFFFFFFu ? 1 : -1] trgb_is_atleast_32bit;
 #endif
+typedef char trgb_is_atleast_32bit[(trgb)-1 >= 0xFFFFFFFFu ? 1 : -1];
 
 #define TRGB0 ((trgb)0)
 #define TRGB_MAX ((trgb)0xffffff)
