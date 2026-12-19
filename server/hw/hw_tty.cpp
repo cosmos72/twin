@@ -437,6 +437,8 @@ TW_ATTR_HIDDEN bool tty_driver::InitHW(Tdisplay hw) {
                      << "', expecting one of: 8, 256 or 16m\n";
           return false;
         }
+      } else if (arg0.starts_with(Chars(",truecolor"))) {
+        self->colormode = tty_color16m;
       } else if (arg0.starts_with(Chars(",mouse="))) {
         arg0 = arg0.view(7, comma);
         if (arg0 == Chars("gpm")) {
